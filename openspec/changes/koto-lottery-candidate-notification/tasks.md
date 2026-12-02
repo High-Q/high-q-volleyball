@@ -8,7 +8,7 @@
 
 ## 2. 画面に依存しない部分（TDD）
 
-- [ ] 2.1 抽選候補の型を `src/lottery/types.ts` に作る: 施設名・室場名・日付（`YYYY-MM-DD`）・時間帯（`morning` / `afternoon` / `night`）・枠数・応募数。倍率（応募数 ÷ 枠数）を返す関数も置く。枠数 0 の枠は倍率を計算できないので候補から外す
+- [x] 2.1 抽選候補の型を `src/lottery/types.ts` に作る: 施設名・室場名・日付（`YYYY-MM-DD`）・時間帯（`morning` / `afternoon` / `night`）・枠数・応募数。倍率（応募数 ÷ 枠数）を返す関数も置く。枠数 0 の枠は倍率を計算できないので候補から外す
 - [ ] 2.2 施設の情報を `src/adapters/koto-sports/lottery-facilities.ts` に持つ（出典 URL をコメントに書く）。優先順は配列の並びで表す
 
   | 順 | 施設 | 最寄り駅・徒歩 | 半面・土日祝 午後 | 休館 |
