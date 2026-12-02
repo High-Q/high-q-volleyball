@@ -6,7 +6,7 @@
 import { WEEKDAY_JA, dayOfWeekOfDate, parseYmd } from "../core/date.js";
 import { KOTO_BASE_URL } from "../adapters/koto-sports/config.js";
 import { findLotteryFacility } from "../adapters/koto-sports/lottery-facilities.js";
-import { LINE_TEXT_MAX } from "../notify/line.js";
+import { LINE_MESSAGES_MAX, LINE_TEXT_MAX } from "../notify/line.js";
 import { LOTTERY_APPLY_LIMIT } from "./pick.js";
 import {
   lotteryRatio,
@@ -16,7 +16,7 @@ import {
 } from "./types.js";
 
 /** 1 回の push で送れる吹き出しの最大数（LINE Messaging API）。 */
-export const MAX_BUBBLES = 5;
+export const MAX_BUBBLES = LINE_MESSAGES_MAX;
 
 /** 吹き出し末尾の「ほか N 件は省略」を入れる余白。 */
 const OMISSION_RESERVE = 40;

@@ -63,3 +63,36 @@ describe("pushLineMessage", () => {
     expect(body.messages[0].text.length).toBeLessThanOrEqual(LINE_TEXT_MAX);
   });
 });
+
+describe("pushLineMessage（複数の吹き出し）", () => {
+  it("配列なら 1 回の送信で吹き出しを並べて送る", async () => {
+    const fetchMock = vi.fn<LineFetch>(async () => res(200));
+    const result = await pushLineMessage(CONFIG, ["1 つ目", "2 つ目"], fetchMock);
+
+    expect(result).toEqual({ ok: true, status: 200 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(body.messages).toEqual([
+      { type: "text", text: "1 つ目" },
+      { type: "text", text: "2 つ目" },
+    ]);
+  });
+
+  it("空の要素は送らない。全部空なら送信しない", async () => {
+    const fetchMock = vi.fn<LineFetch>(async () => res(200));
+    await pushLineMessage(CONFIG, ["a", " ", "b"], fetchMock);
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(body.messages.map((m: { text: string }) => m.text)).toEqual(["a", "b"]);
+
+    const empty = await pushLineMessage(CONFIG, ["", "  "], fetchMock);
+    expect(empty.ok).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("吹き出しが 5 つを超えたら送信せず ok:false", async () => {
+    const fetchMock = vi.fn<LineFetch>(async () => res(200));
+    const result = await pushLineMessage(CONFIG, ["1", "2", "3", "4", "5", "6"], fetchMock);
+    expect(result.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

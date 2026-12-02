@@ -10,6 +10,9 @@ export const LINE_PUSH_ENDPOINT = "https://api.line.me/v2/bot/message/push";
 /** LINE テキストメッセージ 1 通の最大文字数。超過は 400 になるため切り詰める。 */
 export const LINE_TEXT_MAX = 5000;
 
+/** 1 回の push で送れる吹き出しの最大数。 */
+export const LINE_MESSAGES_MAX = 5;
+
 export interface LinePushConfig {
   /** channel access token（long-lived）。 */
   channelToken: string;
@@ -48,16 +51,25 @@ function truncate(text: string, max: number): string {
 
 /**
  * 整形済みテキストを push する。`fetchImpl` は差し替え可能（既定はグローバル fetch）。
+ * 配列なら 1 回の送信で吹き出しを並べて送る（宛先 1 人なら無料枠の数え方は 1 通）。
  * 空文字は送らず、HTTP エラー・ネットワーク例外は握って `ok:false` を返す
  * （通知パイプラインを静かに落とさず、呼び出し側が Sentry に記録できるように）。
  */
 export async function pushLineMessage(
   config: LinePushConfig,
-  text: string,
+  text: string | readonly string[],
   fetchImpl: LineFetch = fetch,
 ): Promise<LinePushResult> {
-  if (!text.trim()) {
+  const texts = (typeof text === "string" ? [text] : text).filter((t) => t.trim());
+  if (texts.length === 0) {
     return { ok: false, status: 0, error: "empty message" };
+  }
+  if (texts.length > LINE_MESSAGES_MAX) {
+    return {
+      ok: false,
+      status: 0,
+      error: `too many messages: ${texts.length} > ${LINE_MESSAGES_MAX}`,
+    };
   }
 
   let res: LineFetchResponse;
@@ -70,7 +82,7 @@ export async function pushLineMessage(
       },
       body: JSON.stringify({
         to: config.toUserId,
-        messages: [{ type: "text", text: truncate(text, LINE_TEXT_MAX) }],
+        messages: texts.map((t) => ({ type: "text", text: truncate(t, LINE_TEXT_MAX) })),
       }),
     });
   } catch (e) {
