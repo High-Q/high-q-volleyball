@@ -31,7 +31,7 @@
 ## 3. 入口と workflow の骨組み
 
 - [x] 3.1 実行の流れを `src/run/lottery.ts` に作る（`run/crawl.ts` と同じく、画面をたどる部分・LINE 送信・Sentry を外から渡す形）。流れ: 末日判定（手動実行なら飛ばす）→ ログイン → 抽選画面へ移動 → 対象月の確認 → 読み取り → 絞り込み → 並べ替え → おすすめ → LINE 送信。段階ごとに失敗を捕まえ、段階名つきで LINE と Sentry に送り、失敗で終わる。読み取り 0 件は「枠の読み取り」の失敗にする。テスト: 偽物の部品で、成功 / 末日以外 / 各段階の失敗 / 読み取り 0 件 / 候補 0 件 / 対象月の食い違い / LINE 送信の失敗
-- [ ] 3.2 入口 `src/run/koto-lottery.ts` と `package.json` の script `lottery:koto` を作る。環境変数: 手動実行の印 `KOTO_LOTTERY_FORCE=1`、LINE に送らず標準出力に出す `KOTO_LOTTERY_PRINT=1`（ローカル確認用）。画面をたどる部分は 5 で作るまで「未実装」の失敗を返す仮の部品にしておく
+- [x] 3.2 入口 `src/run/koto-lottery.ts` と `package.json` の script `lottery:koto` を作る。環境変数: 手動実行の印 `KOTO_LOTTERY_FORCE=1`、LINE に送らず標準出力に出す `KOTO_LOTTERY_PRINT=1`（ローカル確認用）。画面をたどる部分は 5 で作るまで「未実装」の失敗を返す仮の部品にしておく
 - [ ] 3.3 `.github/workflows/court-lottery-koto.yml` を作る: schedule `5 11 28-31 * *`（JST 20:05）、workflow_dispatch（理由の入力、`print_only` の選択）、concurrency は `court-crawler-koto`（`cancel-in-progress: false`）、`ubuntu-24.04`（#390）、`timeout-minutes: 15`、`permissions: contents: read`、secrets は既存の `KOTO_*` だけ。install と Playwright の手順は `court-crawler-koto.yml` と同じにする
 
 ## 4. 実際の抽選画面の確認（spike・12/20 以降）

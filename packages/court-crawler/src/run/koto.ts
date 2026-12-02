@@ -6,6 +6,7 @@
 import { appendFileSync } from "node:fs";
 import { runCrawl, type CrawlSummary } from "./crawl.js";
 import { dumpControls, launchContextPage } from "./browser.js";
+import { numEnv, requireEnv } from "./env.js";
 import {
   KOTO_BASE_URL,
   KOTO_FACILITY,
@@ -22,18 +23,6 @@ import {
   flushSentry,
 } from "../notify/sentry-reporter.js";
 import { effectiveRequestIntervalMs } from "../core/politeness.js";
-
-function requireEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) throw new Error(`環境変数 ${name} が未設定です`);
-  return v;
-}
-
-function numEnv(name: string, fallback: number): number {
-  const v = process.env[name];
-  const n = v == null ? NaN : Number(v);
-  return Number.isFinite(n) ? n : fallback;
-}
 
 /**
  * 空き検知 funnel を GitHub Actions の job summary に出す（DSN 未設定でも run 一覧で
