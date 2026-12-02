@@ -4,7 +4,7 @@
 ## 1. 準備
 
 - [x] 1.1 ブランチ `feature/398-koto-lottery-candidate-notification` を作る
-- [ ] 1.2 ブラウザの起動設定（`CONTEXT_OPTIONS` / `launchContextPage`）を `src/run/koto.ts` から `src/run/browser.ts` に切り出し、空き枠 crawl はそこから import する。振る舞いは変えない（既存テストと typecheck が緑のまま）
+- [x] 1.2 ブラウザの起動設定（`CONTEXT_OPTIONS` / `launchContextPage`）を `src/run/koto.ts` から `src/run/browser.ts` に切り出し、空き枠 crawl はそこから import する。振る舞いは変えない（既存テストと typecheck が緑のまま）
 
 ## 2. 画面に依存しない部分（TDD）
 
