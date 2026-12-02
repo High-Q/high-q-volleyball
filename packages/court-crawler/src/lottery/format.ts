@@ -139,6 +139,15 @@ export function formatNoCandidatesMessage(input: {
   ].join("\n");
 }
 
+/** 文中に含まれる秘密情報（環境変数の値）を `***` に伏せる。空文字は無視する。 */
+export function redactSecrets(text: string, secrets: readonly string[]): string {
+  let out = text;
+  for (const s of secrets) {
+    if (s) out = out.split(s).join("***");
+  }
+  return out;
+}
+
 /**
  * 失敗の文面。段階名・短い理由・手で申し込むための入口 URL を書く。
  * 理由に秘密情報（環境変数の値）が混ざっていても `***` に伏せる。
@@ -148,10 +157,7 @@ export function formatFailureMessage(input: {
   reason: string;
   secrets: readonly string[];
 }): string {
-  let reason = input.reason;
-  for (const s of input.secrets) {
-    if (s) reason = reason.split(s).join("***");
-  }
+  let reason = redactSecrets(input.reason, input.secrets);
   if (reason.length > REASON_MAX) reason = `${reason.slice(0, REASON_MAX)}…`;
   return [
     "⚠️ 体育館抽選の候補づくりに失敗しました",
