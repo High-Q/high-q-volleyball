@@ -1,23 +1,23 @@
 ## 1. setup-worktree.sh を slot 単位にする
 
-- [ ] 1.1 引数を `<a|b> <issue> <slug> [--type=feature|fix|chore] [--force-main] [--open-vscode]` に変更し、検証を足す。slot は `a|b`（大文字は小文字に正規化）、Issue は `^[0-9]+$`、slug は `^[a-z0-9-]+$`、type は allowlist。usage と冒頭コメントも更新する
-- [ ] 1.2 引数を検証した直後に、`command -v git` / `command -v pnpm` で前提ツールを確認する。無ければ何も作らずに exit 1 し、PATH 設定（例: nodebrew）の確認を促すメッセージを出す
-- [ ] 1.3 slot の定数を定義する。場所 `${REPO_PARENT}/${REPO_NAME}-slot-<a|b>`、ポート（A: 5273/5274/5275、B: 5373/5374/5375）、表示名 `slot A` / `slot B`。worktree の数からポートを計算する処理は削除する
-- [ ] 1.4 `git fetch origin` の後に、目的のブランチ名 `<type>/<issue>-<slug>` を組み立てる。そのブランチがもう一方の slot（または別の worktree）で checkout 中なら、`git worktree list --porcelain` で場所を特定し、それを表示してエラー終了する
-- [ ] 1.5 slot が無い場合は新規作成する。ブランチがローカルに既にあれば `git worktree add <slot> <branch>`、無ければ `git worktree add --no-track -b <branch> <slot> origin/master`
-- [ ] 1.6 slot があり、目的のブランチと違う場合は切り替える
+- [x] 1.1 引数を `<a|b> <issue> <slug> [--type=feature|fix|chore] [--force-main] [--open-vscode]` に変更し、検証を足す。slot は `a|b`（大文字は小文字に正規化）、Issue は `^[0-9]+$`、slug は `^[a-z0-9-]+$`、type は allowlist。usage と冒頭コメントも更新する
+- [x] 1.2 引数を検証した直後に、`command -v git` / `command -v pnpm` で前提ツールを確認する。無ければ何も作らずに exit 1 し、PATH 設定（例: nodebrew）の確認を促すメッセージを出す
+- [x] 1.3 slot の定数を定義する。場所 `${REPO_PARENT}/${REPO_NAME}-slot-<a|b>`、ポート（A: 5273/5274/5275、B: 5373/5374/5375）、表示名 `slot A` / `slot B`。worktree の数からポートを計算する処理は削除する
+- [x] 1.4 `git fetch origin` の後に、目的のブランチ名 `<type>/<issue>-<slug>` を組み立てる。そのブランチがもう一方の slot（または別の worktree）で checkout 中なら、`git worktree list --porcelain` で場所を特定し、それを表示してエラー終了する
+- [x] 1.5 slot が無い場合は新規作成する。ブランチがローカルに既にあれば `git worktree add <slot> <branch>`、無ければ `git worktree add --no-track -b <branch> <slot> origin/master`
+- [x] 1.6 slot があり、目的のブランチと違う場合は切り替える
   - `git -C <slot> status --porcelain` が空でなければ一覧を出して exit 1（何も変更しない）
   - 既存ブランチなら `git -C <slot> switch <branch>`、無ければ `git -C <slot> switch --no-track -c <branch> origin/master`
   - 切り替える前のブランチが `git merge-base --is-ancestor <prev> origin/master` を満たせば `git branch -d <prev>` し、満たさなければ残した旨を表示する
-- [ ] 1.7 slot が既に目的のブランチ上にある場合は、切り替えをせず「やり直し」として共通処理へ進む
-- [ ] 1.8 共通処理として、ローカル専用ファイルのリンクを張る。対象は `.env.local` / `.claude/settings.local.json` / `supabase/.temp`
+- [x] 1.7 slot が既に目的のブランチ上にある場合は、切り替えをせず「やり直し」として共通処理へ進む
+- [x] 1.8 共通処理として、ローカル専用ファイルのリンクを張る。対象は `.env.local` / `.claude/settings.local.json` / `supabase/.temp`
   - メインに実体が無ければ skip を表示する
   - 正しいリンクが既にあれば ok を表示する
   - 実ファイルがあれば WARN を出して上書きしない
   - それ以外は `ln -s <絶対パス>` で張る（親ディレクトリが無ければ `mkdir -p`）
   - 中身は読まない
-- [ ] 1.9 共通処理として、ウィンドウ名を設定する。`.vscode/settings.json` が無ければ `{"window.title": "slot A"}` で作成する。あって `window.title` を含まなければ WARN を出して上書きしない
-- [ ] 1.10 共通処理として、slot で `pnpm install` を実行し、`--open-vscode` 指定時は slot を新規ウィンドウで開く。そのあと完了サマリ（slot / branch / 片付けたブランチ / リンクの結果 / 起動コマンド / URL / 注意事項）を出す
+- [x] 1.9 共通処理として、ウィンドウ名を設定する。`.vscode/settings.json` が無ければ `{"window.title": "slot A"}` で作成する。あって `window.title` を含まなければ WARN を出して上書きしない
+- [x] 1.10 共通処理として、slot で `pnpm install` を実行し、`--open-vscode` 指定時は slot を新規ウィンドウで開く。そのあと完了サマリ（slot / branch / 片付けたブランチ / リンクの結果 / 起動コマンド / URL / 注意事項）を出す
 
 ## 2. teardown-worktree.sh を slot 単位にし、マージ判定を直す
 
