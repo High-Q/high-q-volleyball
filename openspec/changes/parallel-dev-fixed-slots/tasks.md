@@ -41,12 +41,12 @@
 
 ## 5. 試走と最終確認
 
-- [ ] 5.1 エラー経路を確認する。不正な slot 名・不正な Issue 番号・PATH から pnpm を外した状態・もう一方の slot で使用中のブランチ指定で、それぞれ何も変更されずに非ゼロ終了すること
-- [ ] 5.2 切り替えと再開を試走する。slot B が clean であることを確認してから、`setup-worktree.sh b 99999 dogfood --type=chore` で切り替える（#355 のブランチは未マージなので残る）。次に `setup-worktree.sh b 355 lp-fixed-port --type=fix` で再開できることを確かめ、試走用のブランチを削除する
-- [ ] 5.3 dirty な slot での中断を試走する。slot B に一時ファイルを置いた状態で切り替えが拒否され、ブランチが変わらないことを確かめてから、一時ファイルを消す
-- [ ] 5.4 teardown のマージ判定を試走する。`origin/master` の祖先であるブランチで判定が「マージ済み」になることを、実際の削除は行わずに確認する（判定部分を単独で実行する）
-- [ ] 5.5 両 slot で `git status` にリンクと `.vscode` が現れないこと、slot A で dev ログイン（5273）が通ることを確認する
-- [ ] 5.6 `bash -n` で両スクリプトの構文を確認する。`openspec validate parallel-dev-fixed-slots --strict` が通ることを確認する
+- [x] 5.1 エラー経路を確認する。不正な slot 名・不正な Issue 番号・PATH から pnpm を外した状態・もう一方の slot で使用中のブランチ指定で、それぞれ何も変更されずに非ゼロ終了すること
+- [x] 5.2 切り替えと再開を試走する。slot B が clean であることを確認してから、`setup-worktree.sh b 99999 dogfood --type=chore` で切り替える（#355 のブランチは未マージなので残る）。次に `setup-worktree.sh b 355 lp-fixed-port --type=fix` で再開できることを確かめ、試走用のブランチを削除する
+- [x] 5.3 dirty な slot での中断を試走する。slot B に一時ファイルを置いた状態で切り替えが拒否され、ブランチが変わらないことを確かめてから、一時ファイルを消す
+- [x] 5.4 teardown のマージ判定を試走する。`origin/master` の祖先であるブランチで判定が「マージ済み」になることを、実際の削除は行わずに確認する（判定部分を単独で実行する）
+- [x] 5.5 両 slot で `git status` にリンクと `.vscode` が現れないこと、slot A で dev ログイン（5273）が通ることを確認する
+- [x] 5.6 `bash -n` で両スクリプトの構文を確認する。`openspec validate parallel-dev-fixed-slots --strict` が通ることを確認する
 
 ## 備考
 
@@ -54,3 +54,7 @@
 - 3.3: slot A / B の VS Code ウィンドウを新しい場所で開き直した。slot B の Redirect URLs 登録は、完了報告で翔太郎くんに依頼する
 - 3.4: 翔太郎くんの了承を得て、`~/.zshenv` に nodebrew の PATH を追記した（zsh で pnpm と node v22 が解決されることを確認済み）
 - 4.x: `.claude/skills/verify-locally/SKILL.md` にも古いポートの計算式（wt-N）が残っていたので、slot の固定ポートに合わせて直した（ガイドと Skill の整合の要件のため）
+- 5.1: 9 通り（不正な slot / Issue / slug / type、pnpm が PATH に無い、もう一方の slot で使用中、メインで使用中、teardown の不正な slot）が、すべて状態を変えずに exit 1 になることを確認した
+- 5.2: 試走で、**コミットの無いブランチも origin/master の祖先として削除される**ことが判明した（fix/355 はコミット 0 件だったので、失った内容は無い）。失うものが無いので削除はそのままにし、表示を「削除しました（コミットなし）」に直して「マージ済み」と区別した（design D3 に追記）。空コミットを積んだ試走用ブランチで、未マージは残る・既存ブランチを再開できる、を確認したあと、試走用ブランチは削除した。slot B は fix/355（9cf569f・追跡先なし）に戻してある
+- 5.4: 新しい判定では、slot A で checkout 中のブランチが「マージ済み」になった。旧方式（`git branch --merged` の照合）では同じブランチが `+` 接頭辞で「未マージ」と誤判定されることも、あわせて確かめた
+- 5.5: slot A の admin が 5273 で起動し、HTTP 200 を返すことを確認した（`.env.local` はリンク経由で解決。中身は読んでいない）。dev ログインには service_role キーが要るので、ローカル確認として翔太郎くんに依頼する

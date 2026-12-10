@@ -233,12 +233,19 @@ EOF
     fi
 
     # 切り替える前のブランチは、master に取り込み済みなら片付ける
+    # (コミットの無いブランチも祖先判定に当たるが、失うものが無いので同じく片付ける)
     if [ "$SLOT_BRANCH" != "HEAD" ]; then
       PREV_BRANCH="$SLOT_BRANCH"
       if git merge-base --is-ancestor "refs/heads/${PREV_BRANCH}" origin/master; then
+        # 作成時点 (reflog の最古) から先端が動いていなければ、自前のコミットは無い
+        PREV_CREATED_AT="$(git reflog show --format=%H "refs/heads/${PREV_BRANCH}" 2>/dev/null | tail -n 1)"
+        if [ -n "$PREV_CREATED_AT" ] && [ "$PREV_CREATED_AT" = "$(git rev-parse "refs/heads/${PREV_BRANCH}")" ]; then
+          PREV_RESULT="削除しました (コミットなし)"
+        else
+          PREV_RESULT="削除しました (マージ済み)"
+        fi
         # 祖先判定済みなので -D で消す (-d はメインの HEAD 基準で判定してしまうため)
         git branch -D "$PREV_BRANCH" >/dev/null
-        PREV_RESULT="削除しました (マージ済み)"
       else
         PREV_RESULT="残しています (未マージ)"
       fi
