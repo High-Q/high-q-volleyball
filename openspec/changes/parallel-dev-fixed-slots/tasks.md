@@ -34,10 +34,10 @@
 
 ## 4. ドキュメント・Skill を更新する
 
-- [ ] 4.1 `docs/03-アーキテクチャ/07-並列開発ガイド.md` を slot 前提に書き換える。対象は §1 概要 / §2 配置 / §4 ポート（固定表と、§4.2 の登録ポートに slot B を追加）/ §7 スクリプト / §9 トラブルシューティング。ローカル専用ファイルの共有の節も追加する。共有の注意点（`supabase link` がメインにも効く等）と、メインの未追跡 change は slot へ「移動」する運用も書く
-- [ ] 4.2 `.claude/skills/start-parallel-dev/SKILL.md` を slot 前提に更新する。対象は起動トリガー（「slot A / B を立ち上げて」）/ 実行手順 / 完了報告テンプレ。未追跡 change の移動の案内も入れる
-- [ ] 4.3 `scripts/dev/dev-login.mjs` の usage コメントにあるポートの例を、slot 表記（slot A 5273/5274・slot B 5373/5374）に更新する
-- [ ] 4.4 `CLAUDE.md` の並列開発の 1 行を、「slot（A / B）」の表現に合わせて最小限だけ直す
+- [x] 4.1 `docs/03-アーキテクチャ/07-並列開発ガイド.md` を slot 前提に書き換える。対象は §1 概要 / §2 配置 / §4 ポート（固定表と、§4.2 の登録ポートに slot B を追加）/ §7 スクリプト / §9 トラブルシューティング。ローカル専用ファイルの共有の節も追加する。共有の注意点（`supabase link` がメインにも効く等）と、メインの未追跡 change は slot へ「移動」する運用も書く
+- [x] 4.2 `.claude/skills/start-parallel-dev/SKILL.md` を slot 前提に更新する。対象は起動トリガー（「slot A / B を立ち上げて」）/ 実行手順 / 完了報告テンプレ。未追跡 change の移動の案内も入れる
+- [x] 4.3 `scripts/dev/dev-login.mjs` の usage コメントにあるポートの例を、slot 表記（slot A 5273/5274・slot B 5373/5374）に更新する
+- [x] 4.4 `CLAUDE.md` の並列開発の 1 行を、「slot（A / B）」の表現に合わせて最小限だけ直す
 
 ## 5. 試走と最終確認
 
@@ -53,3 +53,4 @@
 - 3.1 / 3.2: 移行の前後で、両 slot のブランチ・HEAD・未コミットの内容が一致することを確認した。旧スクリプトで作ったため origin/master を追跡していた 2 ブランチは、`--unset-upstream` で追跡を外し、新しい方式に揃えた
 - 3.3: slot A / B の VS Code ウィンドウを新しい場所で開き直した。slot B の Redirect URLs 登録は、完了報告で翔太郎くんに依頼する
 - 3.4: 翔太郎くんの了承を得て、`~/.zshenv` に nodebrew の PATH を追記した（zsh で pnpm と node v22 が解決されることを確認済み）
+- 4.x: `.claude/skills/verify-locally/SKILL.md` にも古いポートの計算式（wt-N）が残っていたので、slot の固定ポートに合わせて直した（ガイドと Skill の整合の要件のため）
