@@ -12,7 +12,7 @@
 //   SUPABASE_SERVICE_ROLE_KEY=<dev project service_role key> \
 //   node scripts/dev/dev-login.mjs --app reservation
 //
-//   # admin を wt-247 ポートで:
+//   # admin を slot A のポートで:
 //   node scripts/dev/dev-login.mjs --app admin --port 5273
 //
 //   # 別の会員メールで reservation を試す:
@@ -22,7 +22,7 @@
 //   --app <admin|reservation>   必須。callback / デフォルトポートを切り替える
 //   --email <addr>              省略時は owner (high.q.volleyball@gmail.com)
 //   --port <n>                  省略時は admin=5173 / reservation=5174 (メイン worktree)
-//                               worktree のポート: 5173/5174 (main) / 5273/5274 (wt-247)
+//                               slot のポート: 5173/5174 (メイン) / 5273/5274 (slot A) / 5373/5374 (slot B)
 //
 // 環境変数 (必須・実行時に渡す。.env は読まない):
 //   SUPABASE_URL                dev プロジェクトの URL

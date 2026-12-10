@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 #
-# teardown-worktree.sh — マージ済み worktree とローカルブランチを安全に掃除する
+# teardown-worktree.sh — slot (A / B) そのものとローカルブランチを安全に削除する
 #
 # 使い方:
-#   scripts/dev/teardown-worktree.sh <issue番号> [--force]
+#   scripts/dev/teardown-worktree.sh <a|b> [--force]
 #
 # 例:
-#   scripts/dev/teardown-worktree.sh 329
-#   scripts/dev/teardown-worktree.sh 329 --force
+#   scripts/dev/teardown-worktree.sh a
+#   scripts/dev/teardown-worktree.sh b --force
+#
+# 普段の Issue 切り替えでは使わない (setup-worktree.sh が slot 内でブランチを切り替える)。
+# slot を丸ごと片付けたい時だけ使う。
 #
 # 詳細は docs/03-アーキテクチャ/07-並列開発ガイド.md 参照。
 
@@ -19,17 +22,17 @@ REPO_NAME="$(basename "$REPO_ROOT")"
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") <issue番号> [--force]
+Usage: $(basename "$0") <a|b> [--force]
 
 Arguments:
-  <issue番号>     掃除する worktree の Issue 番号
+  <a|b>           削除する slot 名 (大文字可)
 
 Options:
-  --force         未マージでも強制削除する
+  --force         未マージ / 未コミット変更ありでも強制削除する
 
 Example:
-  $(basename "$0") 329
-  $(basename "$0") 329 --force
+  $(basename "$0") a
+  $(basename "$0") b --force
 EOF
 }
 
@@ -58,41 +61,47 @@ for arg in "$@"; do
 done
 
 if [ "${#POSITIONAL[@]}" -lt 1 ]; then
-  echo "ERROR: Issue 番号が必要" >&2
+  echo "ERROR: slot 名 (a|b) が必要" >&2
   usage >&2
   exit 1
 fi
 
-ISSUE_NUMBER="${POSITIONAL[0]}"
+SLOT="$(printf '%s' "${POSITIONAL[0]}" | tr '[:upper:]' '[:lower:]')"
 
-if ! [[ "$ISSUE_NUMBER" =~ ^[0-9]+$ ]]; then
-  echo "ERROR: Issue 番号は数値のみ (受領: $ISSUE_NUMBER)" >&2
-  exit 1
-fi
+case "$SLOT" in
+  a|b) ;;
+  *)
+    echo "ERROR: slot は a|b のいずれか (受領: ${POSITIONAL[0]})" >&2
+    exit 1
+    ;;
+esac
+SLOT_LABEL="slot $(printf '%s' "$SLOT" | tr '[:lower:]' '[:upper:]')"
 
-# ---- 対象 worktree 特定 ------------------------------------------------------
+# ---- 対象 slot 特定 ----------------------------------------------------------
 cd "$REPO_ROOT"
 
-WT_PATH="${REPO_PARENT}/${REPO_NAME}-wt-${ISSUE_NUMBER}"
+SLOT_PATH="${REPO_PARENT}/${REPO_NAME}-slot-${SLOT}"
 
-if ! git worktree list --porcelain | grep -qE "^worktree ${WT_PATH}$"; then
-  echo "ERROR: Issue #${ISSUE_NUMBER} の worktree は存在しません: ${WT_PATH}" >&2
+if ! git worktree list --porcelain | grep -qxF "worktree ${SLOT_PATH}"; then
+  echo "ERROR: ${SLOT_LABEL} は存在しません: ${SLOT_PATH}" >&2
   exit 1
 fi
 
 # 対象ブランチ名を取得
-BRANCH_NAME="$(git -C "$WT_PATH" rev-parse --abbrev-ref HEAD)"
+BRANCH_NAME="$(git -C "$SLOT_PATH" rev-parse --abbrev-ref HEAD)"
 
 if [ -z "$BRANCH_NAME" ] || [ "$BRANCH_NAME" = "HEAD" ]; then
-  echo "ERROR: worktree のブランチを特定できません: ${WT_PATH}" >&2
+  echo "ERROR: ${SLOT_LABEL} のブランチを特定できません: ${SLOT_PATH}" >&2
   exit 1
 fi
 
 # ---- マージ済み検証 ----------------------------------------------------------
+# origin/master の祖先かで判定する (git branch --merged の出力照合は、別の作業場所で
+# checkout 中のブランチに付く "+" 接頭辞で誤判定するため使わない)
 git fetch origin --quiet
 
 MERGED=0
-if git branch --merged origin/master 2>/dev/null | grep -qE "^[ *]+${BRANCH_NAME}$"; then
+if git merge-base --is-ancestor "refs/heads/${BRANCH_NAME}" origin/master; then
   MERGED=1
 fi
 
@@ -104,7 +113,7 @@ ERROR: ブランチ '${BRANCH_NAME}' は origin/master にマージされてい�
 未マージのまま削除すると作業を失う可能性があります。
 本当に削除する場合は --force を付けて再実行してください。
 
-  scripts/dev/teardown-worktree.sh ${ISSUE_NUMBER} --force
+  scripts/dev/teardown-worktree.sh ${SLOT} --force
 EOF
     exit 1
   else
@@ -112,31 +121,26 @@ EOF
   fi
 fi
 
-# ---- worktree 削除 -----------------------------------------------------------
-echo "==> git worktree remove ${WT_PATH}"
-if [ "$FORCE" -eq 1 ] && [ "$MERGED" -eq 0 ]; then
-  git worktree remove --force "$WT_PATH"
+# ---- slot 削除 ---------------------------------------------------------------
+echo "==> git worktree remove ${SLOT_PATH}"
+if [ "$FORCE" -eq 1 ]; then
+  git worktree remove --force "$SLOT_PATH"
 else
-  git worktree remove "$WT_PATH"
+  git worktree remove "$SLOT_PATH"
 fi
 
 # ---- ローカルブランチ削除 ----------------------------------------------------
-if [ "$MERGED" -eq 1 ]; then
-  echo "==> git branch -d ${BRANCH_NAME}"
-  git branch -d "$BRANCH_NAME"
-else
-  echo "==> git branch -D ${BRANCH_NAME}"
-  git branch -D "$BRANCH_NAME"
-fi
+# 祖先判定済み / --force 指定済みなので -D で消す (-d はメインの HEAD 基準で判定してしまうため)
+echo "==> git branch -D ${BRANCH_NAME}"
+git branch -D "$BRANCH_NAME"
 
 # ---- 完了サマリ --------------------------------------------------------------
 cat <<EOF
 
 ============================================================
-✅ teardown 完了
+✅ ${SLOT_LABEL} teardown 完了
 
-issue:        #${ISSUE_NUMBER}
-worktree:     ${WT_PATH} (削除済み)
+slot:         ${SLOT_PATH} (削除済み)
 branch:       ${BRANCH_NAME} (削除済み)
 merged:       $([ "$MERGED" -eq 1 ] && echo "yes" || echo "no (--force)")
 ============================================================
