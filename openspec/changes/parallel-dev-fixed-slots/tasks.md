@@ -21,9 +21,9 @@
 
 ## 2. teardown-worktree.sh を slot 単位にし、マージ判定を直す
 
-- [ ] 2.1 引数を `<a|b> [--force]` に変更し、slot の場所を特定する。usage と冒頭コメントも更新する
-- [ ] 2.2 マージ判定を `git fetch origin` → `git merge-base --is-ancestor <branch> origin/master` に置き換える（`git branch --merged` の文字列照合は削除する）
-- [ ] 2.3 削除の流れ（未マージ + `--force` 無しなら中断 / worktree remove / ブランチ削除 / サマリ）を、slot の表記に合わせて整える
+- [x] 2.1 引数を `<a|b> [--force]` に変更し、slot の場所を特定する。usage と冒頭コメントも更新する
+- [x] 2.2 マージ判定を `git fetch origin` → `git merge-base --is-ancestor <branch> origin/master` に置き換える（`git branch --merged` の文字列照合は削除する）
+- [x] 2.3 削除の流れ（未マージ + `--force` 無しなら中断 / worktree remove / ブランチ削除 / サマリ）を、slot の表記に合わせて整える
 
 ## 3. 既存の作業場所を slot へ移す
 
