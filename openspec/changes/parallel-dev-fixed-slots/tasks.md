@@ -27,10 +27,10 @@
 
 ## 3. 既存の作業場所を slot へ移す
 
-- [ ] 3.1 `wt-401` と `wt-355` の状態（ブランチ・未コミットの内容）を記録する。`git worktree move ../high-q-volleyball-wt-401 ../high-q-volleyball-slot-a` と、`wt-355` → `slot-b` を実行する
-- [ ] 3.2 `setup-worktree.sh a 401 identity-documents-pdf-grid-layout` と `setup-worktree.sh b 355 lp-fixed-port --type=fix` を「やり直し」として実行する。ブランチと未コミットの内容が 3.1 の記録と一致していることを確認する
-- [ ] 3.3 翔太郎くんに、VS Code のウィンドウと Claude セッションを新しい場所で開き直すよう案内する。あわせて、dev Supabase の Redirect URLs に slot B の `http://localhost:5373/**` / `http://localhost:5374/**` を登録するよう依頼する（既存の登録の書き方に合わせる）
-- [ ] 3.4 翔太郎くんの了承を得たうえで、`~/.zshenv` に `~/.nodebrew/current/bin` を PATH に足す 1 行を追記する（リポジトリ外。了承が無ければ skip し、その旨を記録する）
+- [x] 3.1 `wt-401` と `wt-355` の状態（ブランチ・未コミットの内容）を記録する。`git worktree move ../high-q-volleyball-wt-401 ../high-q-volleyball-slot-a` と、`wt-355` → `slot-b` を実行する
+- [x] 3.2 `setup-worktree.sh a 401 identity-documents-pdf-grid-layout` と `setup-worktree.sh b 355 lp-fixed-port --type=fix` を「やり直し」として実行する。ブランチと未コミットの内容が 3.1 の記録と一致していることを確認する
+- [x] 3.3 翔太郎くんに、VS Code のウィンドウと Claude セッションを新しい場所で開き直すよう案内する。あわせて、dev Supabase の Redirect URLs に slot B の `http://localhost:5373/**` / `http://localhost:5374/**` を登録するよう依頼する（既存の登録の書き方に合わせる）
+- [x] 3.4 翔太郎くんの了承を得たうえで、`~/.zshenv` に `~/.nodebrew/current/bin` を PATH に足す 1 行を追記する（リポジトリ外。了承が無ければ skip し、その旨を記録する）
 
 ## 4. ドキュメント・Skill を更新する
 
@@ -47,3 +47,9 @@
 - [ ] 5.4 teardown のマージ判定を試走する。`origin/master` の祖先であるブランチで判定が「マージ済み」になることを、実際の削除は行わずに確認する（判定部分を単独で実行する）
 - [ ] 5.5 両 slot で `git status` にリンクと `.vscode` が現れないこと、slot A で dev ログイン（5273）が通ることを確認する
 - [ ] 5.6 `bash -n` で両スクリプトの構文を確認する。`openspec validate parallel-dev-fixed-slots --strict` が通ることを確認する
+
+## 備考
+
+- 3.1 / 3.2: 移行の前後で、両 slot のブランチ・HEAD・未コミットの内容が一致することを確認した。旧スクリプトで作ったため origin/master を追跡していた 2 ブランチは、`--unset-upstream` で追跡を外し、新しい方式に揃えた
+- 3.3: slot A / B の VS Code ウィンドウを新しい場所で開き直した。slot B の Redirect URLs 登録は、完了報告で翔太郎くんに依頼する
+- 3.4: 翔太郎くんの了承を得て、`~/.zshenv` に nodebrew の PATH を追記した（zsh で pnpm と node v22 が解決されることを確認済み）
