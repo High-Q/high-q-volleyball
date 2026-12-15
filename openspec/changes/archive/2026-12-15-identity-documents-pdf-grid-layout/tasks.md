@@ -37,5 +37,5 @@
 
 ## 5. Sync（ship 時）
 
-- [ ] 5.1 `docs/06-品質・セキュリティ/08-本人確認書類取扱SOP.md` §3 を更新: 一括ダウンロードの PDF 説明を「A4 縦・1 ページ画像 10 枚（1 行 = 1 人、左に表・右に裏）」に、江東区提出運用の「後処理でグリッド化」を「アプリが 1 ページ 10 枚で出力（後処理は対象者の絞り込みと住所補記のみ）」に直す
-- [ ] 5.2 `openspec archive identity-documents-pdf-grid-layout -y` で delta を specs に反映して archive へ移動
+- [x] 5.1 `docs/06-品質・セキュリティ/08-本人確認書類取扱SOP.md` §3 を更新: 一括ダウンロードの PDF 説明を「A4 縦・1 ページ画像 10 枚（1 行 = 1 人、左に表・右に裏）」に、江東区提出運用の「後処理でグリッド化」を「アプリが 1 ページ 10 枚で出力（後処理は対象者の絞り込みと住所補記のみ）」に直す
+- [x] 5.2 `openspec archive identity-documents-pdf-grid-layout -y` で delta を specs に反映して archive へ移動
