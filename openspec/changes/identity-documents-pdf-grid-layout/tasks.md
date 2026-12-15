@@ -10,13 +10,13 @@
 
 ## 2. マス座標計算（TDD）
 
-- [ ] 2.1 `apps/admin/src/features/identity-document-bulk-export/lib/pdfGridLayout.ts` を新設し、pdf-lib に依存しない純粋関数 `computeGridCells(count, pageSize)` を実装する
+- [x] 2.1 `apps/admin/src/features/identity-document-bulk-export/lib/pdfGridLayout.ts` を新設し、pdf-lib に依存しない純粋関数 `computeGridCells(count, pageSize)` を実装する
   - 定数: `ROWS_PER_PAGE = 5`（1 行 = 1 書類、左に表・右に裏の 2 列）/ 用紙 `PAGE_SIZE` = A4 縦（595.28 × 841.89pt）/ `PAGE_MARGIN = 24` / `COLUMN_GAP = 12` / `ROW_GAP = 12` / `LABEL_SIZE = 9` / `LABEL_GAP = 4`（単位 pt）
   - 返り値（件数ぶんの配列）: `{ pageIndex, label: { x, y }, front: Rect, back: Rect }`、`Rect = { x, y, width, height }`（pdf-lib と同じ左下原点）
   - マス幅 = (ページ幅 − 余白×2 − 列間) ÷ 2、行の高さ = (ページ高 − 余白×2 − 行間×4) ÷ 5。行の高さからラベル分（`LABEL_SIZE + LABEL_GAP`）を除いた高さがマス高。`front` は左、`back` は右で、同じ高さに並ぶ
   - 並びは i 番目 → `pageIndex = floor(i / 5)`、`row = i % 5`（row 0 がページ最上段）
   - A4 縦でマスは約 268 × 136pt（横長カードで約 76mm 幅）になる。行数は定数だけで差し替えられるようにする
-- [ ] 2.2 `pdfGridLayout.spec.ts` を追加: 0 件 → 空配列 / 5 件 → 全て pageIndex 0 / 6 件 → 6 件目が pageIndex 1 の 1 行目 / 1〜3 件目が上から順 / 全てのマスがページ内に収まる / 同じページ内のマス同士が重ならない / 表面のマスが左・裏面のマスが右で同じ高さ
+- [x] 2.2 `pdfGridLayout.spec.ts` を追加: 0 件 → 空配列 / 5 件 → 全て pageIndex 0 / 6 件 → 6 件目が pageIndex 1 の 1 行目 / 1〜3 件目が上から順 / 全てのマスがページ内に収まる / 同じページ内のマス同士が重ならない / 表面のマスが左・裏面のマスが右で同じ高さ
 
 ## 3. PDF ビルダの書き換え（TDD）
 
