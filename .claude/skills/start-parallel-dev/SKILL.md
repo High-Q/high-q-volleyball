@@ -51,7 +51,7 @@ metadata:
 | slot A | 5273 | 5274 | 5275 |
 | slot B | 5373 | 5374 | 5375 |
 
-`vite.config.ts` は触らず、起動時 `--port` フラグで上書き。setup-worktree.sh が案内に含める。
+各アプリの `vite.config.ts` はメインの値と `strictPort` を持つ。slot では 3 アプリとも起動時の `--port` で slot の値に上書きする（付け忘れるとメインのポートとぶつかり使用中エラーで止まる）。setup-worktree.sh が `--port` 付きの起動コマンドを案内に含める。
 
 ### 3. dev Supabase は 1 個しかない (重要)
 
