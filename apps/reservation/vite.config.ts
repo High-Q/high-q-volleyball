@@ -14,7 +14,9 @@ export default defineConfig({
   },
   // ローカル開発時のポートを固定し、LP の .env.local から
   // VITE_RESERVATION_URL=http://localhost:5174 で安定参照できるようにする。
-  // LP dev は 5173 (Vite デフォルト)、reservation dev は 5174 に分ける。
+  // メインの規約値（admin 5173 / reservation 5174 / lp 5175）。slot では
+  // 起動時の --port で上書きする。
+  // 関連: docs/03-アーキテクチャ/07-並列開発ガイド.md §4
   server: {
     port: 5174,
     strictPort: true,

@@ -48,10 +48,12 @@ export default defineConfig({
       },
     },
   },
-  // ローカル開発時のポートを 5173 で固定し、reservation (5174) との
-  // 衝突を防ぐ。strictPort により空きポートへの自動フォールバックは禁止。
+  // ローカル開発時のポートをメインの規約値 5175 で固定する（admin 5173 /
+  // reservation 5174 と衝突させない）。slot では起動時の --port で上書きする。
+  // strictPort により空きポートへの自動フォールバックは禁止。
+  // 関連: docs/03-アーキテクチャ/07-並列開発ガイド.md §4
   server: {
-    port: 5173,
+    port: 5175,
     strictPort: true,
   },
   // モノレポ root の .env.* を共通参照する（envDir）。
