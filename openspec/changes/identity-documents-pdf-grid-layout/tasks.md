@@ -20,13 +20,13 @@
 
 ## 3. PDF ビルダの書き換え（TDD）
 
-- [ ] 3.1 `identityDocumentsPdf.spec.ts` を先に新しい仕様へ書き換える（RED）: 5 件 → `addPage` 1 回 / 6 件 → 2 回 / 0 件 → 0 回 / `addPage` に A4 縦のサイズを渡す / ラベルが `No.1`〜`No.7` でページをまたいで連番・日本語を含まない / 表裏 2 画像の書類は `drawImage` が表面 → 裏面の順で、裏面の x が表面より右 / 表面のみの書類は `drawImage` 1 回 / 描画した画像がそのマスの枠内に収まる（`scaleToFit` の引数がマスの幅・高さであること）/ jpg・png の使い分けと `save` の戻り値は既存テストを維持。pdf-lib のモックに `PageSizes.A4` を追加する
-- [ ] 3.2 `buildIdentityDocumentsPdf` を `computeGridCells` を使う形に書き換える（GREEN）
+- [x] 3.1 `identityDocumentsPdf.spec.ts` を先に新しい仕様へ書き換える（RED）: 5 件 → `addPage` 1 回 / 6 件 → 2 回 / 0 件 → 0 回 / `addPage` に A4 縦のサイズを渡す / ラベルが `No.1`〜`No.7` でページをまたいで連番・日本語を含まない / 表裏 2 画像の書類は `drawImage` が表面 → 裏面の順で、裏面の x が表面より右 / 表面のみの書類は `drawImage` 1 回 / 描画した画像がそのマスの枠内に収まる（`scaleToFit` の引数がマスの幅・高さであること）/ jpg・png の使い分けと `save` の戻り値は既存テストを維持。用紙サイズは `pdfGridLayout` の `A4_PORTRAIT`（`PageSizes.A4` と同値）を使い、pdf-lib のモックには追加しない
+- [x] 3.2 `buildIdentityDocumentsPdf` を `computeGridCells` を使う形に書き換える（GREEN）
   - 入出力の型（`PdfDocumentPage[]` → `Uint8Array`）は変えない。呼び出し側 `useBulkExport.ts` は変更しない
   - `pageIndex` が変わるたびに `pdf.addPage(PAGE_SIZE)`。ラベル `No.{通し番号}  {documentTypeLabel}` を `label` 位置に `LABEL_SIZE` で描画
   - `images[0]` を `front` マス、`images[1]` を `back` マスに `scaleToFit(マス幅, マス高)` で収め、マスの左上に寄せて描画（y = マス上端 − 縮小後の高さ）
   - ファイル冒頭の JSDoc を「1 書類 1 ページ」から「1 ページ画像 10 枚（1 行 = 1 書類、左に表・右に裏）」に更新し、参照先を `openspec/specs/admin-identity-document-export/spec.md` に直す
-- [ ] 3.3 リファクタ: `identityDocumentsPdf.ts` に残った旧レイアウト定数（`PAGE_MARGIN` / `LABEL_GAP` / `IMAGE_GAP` 等）を削除し、`pnpm --filter @high-q/admin test` が緑であることを確認
+- [x] 3.3 リファクタ: `identityDocumentsPdf.ts` に残った旧レイアウト定数（`PAGE_MARGIN` / `LABEL_GAP` / `IMAGE_GAP` 等）を削除し、`pnpm --filter @high-q/admin test` が緑であることを確認
 
 ## 4. 最終確認
 
