@@ -32,7 +32,7 @@
 
 - [x] 4.1 `pnpm --filter @high-q/admin typecheck` / `pnpm --filter @high-q/admin lint` / `pnpm depcruise` / `pnpm -r test` / `pnpm --filter @high-q/admin build` を通す
 - [x] 4.2 実際の pdf-lib でダミー画像（横長カード・縦長写真・正方形の jpg / png を 7 件、うち表面のみ 2 件）から PDF を生成する一時スクリプトをリポジトリ外（`/tmp`）で実行し、生成 PDF を開いて 2 ページ・配置順・はみ出し無しを目視確認する（スクリプトはコミットしない）
-- [ ] 4.3 `verify-locally` Skill で動作確認案内を作り、翔太郎くんに渡す（`pnpm dev:login` 併記・root `.env.local` の存在確認）。確認観点: dev の `/members` で全員選択 → ダウンロード → `本人確認書類.pdf` が A4 縦・1 ページ 5 人（画像 10 枚）で出る / 6 件以上で改ページ / **実際に印刷して氏名・住所（裏面の備考欄も）が読める** / `会員名簿.csv` と結果ダイアログは従来どおり
+- [x] 4.3 `verify-locally` Skill で動作確認案内を作り、翔太郎くんに渡す（`pnpm dev:login` 併記・root `.env.local` の存在確認）。確認観点: dev の `/members` で全員選択 → ダウンロード → `本人確認書類.pdf` が A4 縦・1 ページ 5 人（画像 10 枚）で出る / 6 件以上で改ページ / **実際に印刷して氏名・住所（裏面の備考欄も）が読める** / `会員名簿.csv` と結果ダイアログは従来どおり
 - [ ] 4.4 翔太郎くんの OK 後に push・PR 作成（本文に Issue 番号と Test Plan）。`gh pr checks --watch` で CI を見届ける
 
 ## 5. Sync（ship 時）
