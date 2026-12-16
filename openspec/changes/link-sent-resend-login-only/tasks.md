@@ -14,6 +14,6 @@
 
 ## 3. 最終確認
 
-- [ ] 3.1 `pnpm -r test` / reservation の型チェック・lint が通ることを確認する
-- [ ] 3.2 `verify-locally` Skill で動作確認手順を作り、翔太郎くんに案内する（dev の登録済み会員で `/login` → `/auth/link-sent` → 再送でリンクが届く / `email` クエリを未登録アドレスに書き換えて再送すると「登録されていません」が出る / dev の `auth.users` 件数が増えていないこと）
-- [ ] 3.3 ローカル確認の OK をもらってから PR を作成する（本文に Issue #227 を紐付け）
+- [x] 3.1 `pnpm -r test` / reservation の型チェック・lint が通ることを確認する
+- [x] 3.2 `verify-locally` Skill で動作確認手順を作り、翔太郎くんに案内する（dev の登録済み会員で `/login` → `/auth/link-sent` → 再送でリンクが届く / `email` クエリを未登録アドレスに書き換えて再送すると「登録されていません」が出る / dev の `auth.users` 件数が増えていないこと）
+- [x] 3.3 ローカル確認の OK をもらってから PR を作成する（本文に Issue #227 を紐付け）
