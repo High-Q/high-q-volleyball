@@ -11,7 +11,7 @@ const { status, error, send } = useSendMagicLink();
 const email = computed(() =>
   typeof route.query.email === "string" ? route.query.email : "",
 );
-// /login が signup と兼用になったため、via は廃止 (常に login)。
+// 本画面は /login (ログイン専用) からのみ遷移する。
 // 別アドレスで送り直すリンクは /login に戻す。
 
 const isLoading = computed(() => status.value === "loading");
@@ -20,6 +20,8 @@ const justResent = ref(false);
 const errorMessage = computed<string | null>(() => {
   if (status.value !== "error") return null;
   switch (error.value) {
+    case "unregistered":
+      return "このメールアドレスは登録されていません。";
     case "rate-limit":
       return "送信回数の上限に達しました。約 60 秒お待ちいただいてから再試行してください。";
     case "network":
@@ -33,8 +35,8 @@ const errorMessage = computed<string | null>(() => {
 
 async function resend() {
   justResent.value = false;
-  // login = signup 兼用なので shouldCreateUser:true で OK
-  await send(email.value, { shouldCreateUser: true });
+  // ログイン専用画面なので、未登録メールには auth.users を作らない
+  await send(email.value, { shouldCreateUser: false });
   if (status.value === "success") {
     justResent.value = true;
   }
