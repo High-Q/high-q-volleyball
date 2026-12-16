@@ -224,7 +224,7 @@ updates:
 
 ```bash
 # 開発サーバー起動
-pnpm dev:lp          # LP のみ: http://localhost:5173
+pnpm dev:lp          # LP のみ: http://localhost:5175
 
 # ビルド
 pnpm build:lp        # LP ビルド

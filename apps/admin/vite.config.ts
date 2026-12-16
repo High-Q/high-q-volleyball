@@ -27,6 +27,14 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  // ローカル開発時のポートをメインの規約値 5173 で固定する（dev ログインの
+  // 登録ポート）。slot では起動時の --port で上書きする。strictPort により
+  // 未登録ポートへの自動フォールバックは禁止。
+  // 関連: docs/03-アーキテクチャ/07-並列開発ガイド.md §4
+  server: {
+    port: 5173,
+    strictPort: true,
+  },
   // 通常はモノレポ root の .env.* を共通参照する（envDir）。
   // E2E モードではプロジェクトローカルに切り替えて .env.local 漏れを遮断する。
   // 関連: openspec/specs/env-management/spec.md

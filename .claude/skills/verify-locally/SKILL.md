@@ -49,14 +49,16 @@ git diff origin/master --name-only | grep -E '^apps/(admin|reservation|lp)/'
 
 **path 文字列を実物から取得**してから URL を組み立てる。
 
-### Step 3: 現在の worktree のポート特定
+### Step 3: 現在の作業場所のポート特定
 
 ```bash
-git worktree list --porcelain | grep -cE '^worktree '
-# 出力が N の場合: メインを除いた worktree index = N - 1
-# 現在ディレクトリがメインなら 5173 / 5174
-# 現在ディレクトリが wt-K なら、worktree 一覧での K の出現順 (0 起点) を使い 5173+100*idx / 5174+100*idx
+basename "$(git rev-parse --show-toplevel)"
+# high-q-volleyball        → メイン:  admin 5173 / reservation 5174 / lp 5175 (--port 省略可)
+# high-q-volleyball-slot-a → slot A:  admin 5273 / reservation 5274 / lp 5275
+# high-q-volleyball-slot-b → slot B:  admin 5373 / reservation 5374 / lp 5375
 ```
+
+ポートは作業場所名から固定表で引く (worktree の数から計算しない)。slot では起動コマンドに必ず `--port` を付ける。
 
 詳細は `docs/03-アーキテクチャ/07-並列開発ガイド.md` のポート規約を参照。
 

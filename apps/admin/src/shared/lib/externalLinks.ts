@@ -1,7 +1,7 @@
 /**
  * LP に集約されている法令文書ページの URL.
  *
- * 開発時は `VITE_LP_ORIGIN` (例: http://localhost:5173) を設定すると
+ * 開発時は `VITE_LP_ORIGIN` (例: http://localhost:5175) を設定すると
  * ローカル LP に向けられる. 未設定時は本番 LP を指す.
  */
 const lpOrigin =
