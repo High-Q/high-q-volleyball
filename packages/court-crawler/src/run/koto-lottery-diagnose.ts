@@ -15,6 +15,7 @@
  *   select:name=value            … select[name=name] で value を選ぶ
  *   check:n                      … n 番目（0 始まり）のチェックボックスをチェック
  *   html:CSS セレクタ             … その要素の outerHTML を伏せ字処理して出す
+ *   dump:ラベル                   … その時点の画面を出す（手順ごとには出さない。実行時間 15 分の上限対策）
  *   wait:ms                      … 待つ
  */
 import type { Page } from "playwright";
@@ -141,6 +142,10 @@ async function runStep(page: Page, step: string): Promise<void> {
     await page.waitForTimeout(Number(arg) || 1000);
     return;
   }
+  if (kind === "dump") {
+    await dumpPage(page, arg || "dump");
+    return;
+  }
   if (kind === "html") {
     await dumpHtml(page, arg);
     return;
@@ -199,7 +204,6 @@ async function main(): Promise<void> {
         process.exitCode = 1;
         return;
       }
-      if (!s.startsWith("html:") && !s.startsWith("wait:")) await dumpPage(page, `後: ${s}`);
     }
   } finally {
     await browser.close();
