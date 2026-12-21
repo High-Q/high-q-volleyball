@@ -29,6 +29,21 @@ on:
         options:
           - "false"
           - "true"
+      # 【一時的な足場・#398 tasks 4.1】抽選画面の spike / dry-run 用。PR 前に消す（tasks 6.3）。
+      lottery_mode:
+        description: "【一時】抽選: off=通常の空き枠 crawl / diagnose=画面診断 / dryrun_print=抽選候補をログに出す / dryrun_line=抽選候補を LINE に送る"
+        required: false
+        default: "off"
+        type: choice
+        options:
+          - "off"
+          - "diagnose"
+          - "dryrun_print"
+          - "dryrun_line"
+      lottery_steps:
+        description: "【一時】diagnose の手順（; 区切り。例 link:抽選申込;html:table）"
+        required: false
+        default: ""
 
 # 直列化して多重 crawl を避ける（サイトへの politeness）。前実行は完走させる。
 concurrency:
@@ -98,7 +113,22 @@ jobs:
         run: pnpm --filter @high-q/court-crawler exec playwright install --with-deps chromium
 
       - name: Run koto crawl
+        if: ${{ !github.event.inputs.lottery_mode || github.event.inputs.lottery_mode == 'off' }}
         run: pnpm --filter @high-q/court-crawler crawl:koto
+
+      # 【一時的な足場・#398 tasks 4.1】抽選画面の spike / dry-run。PR 前に消す（tasks 6.3）。
+      - name: "[temp] lottery diagnose"
+        if: ${{ github.event.inputs.lottery_mode == 'diagnose' }}
+        env:
+          KOTO_LOTTERY_STEPS: ${{ github.event.inputs.lottery_steps }}
+        run: pnpm --filter @high-q/court-crawler lottery:diagnose
+
+      - name: "[temp] lottery dry-run"
+        if: ${{ github.event.inputs.lottery_mode == 'dryrun_print' || github.event.inputs.lottery_mode == 'dryrun_line' }}
+        env:
+          KOTO_LOTTERY_FORCE: "1"
+          KOTO_LOTTERY_PRINT: ${{ github.event.inputs.lottery_mode == 'dryrun_print' && '1' || '' }}
+        run: pnpm --filter @high-q/court-crawler lottery:koto
 
       - name: Write job summary
         if: always()
