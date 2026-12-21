@@ -49,7 +49,7 @@
 
 ## 6. 確認と PR
 
-- [ ] 6.1 `pnpm --filter @high-q/court-crawler test` と typecheck、ルートの lint が緑
+- [x] 6.1 `pnpm --filter @high-q/court-crawler test` と typecheck、ルートの lint が緑
 - [ ] 6.2 4.1 の診断モードを使って、feature branch から本番の抽選画面に対して dry-run を 1 回通す。実際の LINE に、候補とおすすめ 2 件が届くことを確かめる（吹き出しを分けたときの通数も LINE の管理画面で確かめる）
 - [ ] 6.3 4.1 の一時的な入力と診断の足場を消す。`court-crawler-koto.yml` が元どおりであることを diff で確かめる
 - [ ] 6.4 翔太郎くんに確認手順を案内して OK をもらってから PR を作る。Test Plan は 2 段に分ける: マージ前（CI 緑・6.2 の結果）／マージ後（新しい workflow を手動実行し `print_only` と実送信を確かめる、12/31 20:05 の schedule で届くことを確かめる）

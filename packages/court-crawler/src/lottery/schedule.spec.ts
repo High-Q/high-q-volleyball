@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isLastDayOfMonthJst, lotteryTargetMonth, toJstYmd } from "./schedule.js";
+import { isLastDayOfMonthJst, lastDayOfMonthJst, lotteryTargetMonth, toJstYmd } from "./schedule.js";
 
 describe("toJstYmd", () => {
   it("UTC では前日でも JST の暦日を返す", () => {
@@ -58,5 +58,19 @@ describe("lotteryTargetMonth", () => {
       year: 2028,
       month: 1,
     });
+  });
+});
+
+describe("lastDayOfMonthJst", () => {
+  it("JST の今月の末日（申込の締切日）を返す", () => {
+    expect(lastDayOfMonthJst(new Date("2026-12-22T06:00:00+09:00"))).toEqual({ month: 12, day: 31 });
+    expect(lastDayOfMonthJst(new Date("2026-11-20T09:00:00+09:00"))).toEqual({ month: 11, day: 30 });
+    expect(lastDayOfMonthJst(new Date("2028-02-20T09:00:00+09:00"))).toEqual({ month: 2, day: 29 });
+    expect(lastDayOfMonthJst(new Date("2027-02-20T09:00:00+09:00"))).toEqual({ month: 2, day: 28 });
+  });
+
+  it("UTC ではまだ前月でも JST の月で判定する", () => {
+    // JST 2027-01-01 05:00 = UTC 2026-12-31 20:00
+    expect(lastDayOfMonthJst(new Date("2026-12-31T20:00:00Z"))).toEqual({ month: 1, day: 31 });
   });
 });

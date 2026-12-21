@@ -10,7 +10,7 @@ import { reportCrawlFailure, type CrawlFailureKind, type FailureReporter } from 
 import { filterLotteryCandidates, type LotteryCell } from "../lottery/filter.js";
 import { rankLotteryCandidates } from "../lottery/rank.js";
 import { pickRecommendations } from "../lottery/pick.js";
-import { isLastDayOfMonthJst, lotteryTargetMonth, toJstYmd } from "../lottery/schedule.js";
+import { isLastDayOfMonthJst, lastDayOfMonthJst, lotteryTargetMonth } from "../lottery/schedule.js";
 import {
   formatFailureMessage,
   formatLotteryMessages,
@@ -86,8 +86,8 @@ export async function runLottery(deps: LotteryDeps): Promise<LotterySummary> {
   if (!deps.force && !isLastDayOfMonthJst(deps.now)) return { status: "skipped" };
 
   const target = lotteryTargetMonth(deps.now);
-  const today = toJstYmd(deps.now);
-  const deadline = `${today.month}/${today.day} 中`;
+  const last = lastDayOfMonthJst(deps.now);
+  const deadline = `${last.month}/${last.day} 中`;
 
   let texts: string[];
   let summary: LotterySummary;

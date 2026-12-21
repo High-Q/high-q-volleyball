@@ -7,6 +7,7 @@ import type { LinePushResult } from "../notify/line.js";
 // 2026-12-31 20:05 JST（末日）→ 対象 2027 年 4 月
 const LAST_DAY = new Date("2026-12-31T11:05:00Z");
 const NOT_LAST_DAY = new Date("2026-12-30T11:05:00Z");
+const NOT_LAST_DAY_DEADLINE = "12/31";
 
 function cell(overrides: Partial<LotteryCell> = {}): LotteryCell {
   return {
@@ -82,6 +83,13 @@ describe("runLottery", () => {
 
     expect(summary.status).toBe("notified");
     expect(sent).toHaveLength(1);
+  });
+
+  it("手動実行でも、締切は実行日ではなく今月の末日を出す", async () => {
+    const { deps, sent } = setup({ now: NOT_LAST_DAY, force: true });
+    await runLottery(deps);
+
+    expect(sent[0]![0]).toContain(`締切: ${NOT_LAST_DAY_DEADLINE} 中`);
   });
 
   it.each([

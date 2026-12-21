@@ -29,6 +29,13 @@ export function isLastDayOfMonthJst(now: Date): boolean {
   return toJstYmd(tomorrow).day === 1;
 }
 
+/** JST の今月の末日（抽選申込の締切日）。手動実行の日でも締切は末日なので、通知にはこれを出す。 */
+export function lastDayOfMonthJst(now: Date): { month: number; day: number } {
+  const { year, month } = toJstYmd(now);
+  // Date.UTC の日に 0 を渡すと前月の末日になる（month は 1 始まりなので翌月 0 日 = 今月末）。
+  return { month, day: new Date(Date.UTC(year, month, 0)).getUTCDate() };
+}
+
 /** 抽選の対象月（JST の今月 + {@link LOTTERY_MONTHS_AHEAD} か月）。 */
 export function lotteryTargetMonth(now: Date): { year: number; month: number } {
   const { year, month } = toJstYmd(now);
