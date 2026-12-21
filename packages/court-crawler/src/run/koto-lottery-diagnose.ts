@@ -180,7 +180,14 @@ async function main(): Promise<void> {
 
   const { browser, page } = await launchContextPage();
   try {
-    await login(page, credentials);
+    try {
+      await login(page, credentials);
+    } catch (e) {
+      log("login-error", e instanceof Error ? e.message.split("\n")[0] : String(e));
+      await dumpPage(page, "ログイン失敗時").catch(() => undefined);
+      process.exitCode = 1;
+      return;
+    }
     await dumpPage(page, "ログイン後");
     for (const [n, s] of steps.entries()) {
       log("step", `${n + 1}/${steps.length} ${s}`);
