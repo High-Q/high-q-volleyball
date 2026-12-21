@@ -13,7 +13,7 @@ export type TimeBand = "morning" | "afternoon" | "night";
 export interface LotteryCandidate {
   /** 施設名（例: "深川スポーツセンター"）。 */
   facilityName: string;
-  /** 室場名（例: "大体育室 半面"）。 */
+  /** 室場名（例: "大体育室"。抽選の表は室場単位で、半面は申込時に選ぶ）。 */
   roomName: string;
   /** 利用日。`YYYY-MM-DD`（JST の暦日）。 */
   slotDate: string;

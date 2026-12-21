@@ -11,7 +11,7 @@ const NOT_LAST_DAY = new Date("2026-12-30T11:05:00Z");
 function cell(overrides: Partial<LotteryCell> = {}): LotteryCell {
   return {
     facilityName: "深川スポーツセンター",
-    roomName: "大体育室 半面",
+    roomName: "大体育室",
     slotDate: "2027-04-03",
     timeBand: "afternoon",
     capacity: 2,

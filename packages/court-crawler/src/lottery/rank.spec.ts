@@ -8,7 +8,7 @@ const noHoliday = () => false;
 function c(overrides: Partial<LotteryCandidate> = {}): LotteryCandidate {
   return {
     facilityName: "深川スポーツセンター",
-    roomName: "大体育室 半面",
+    roomName: "大体育室",
     slotDate: "2027-04-03",
     timeBand: "afternoon",
     capacity: 2,

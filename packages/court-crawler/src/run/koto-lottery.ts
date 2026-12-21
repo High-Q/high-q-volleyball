@@ -3,6 +3,7 @@
  * GitHub Actions（毎月 28〜31 日 20:05 JST）から `tsx src/run/koto-lottery.ts` で実行する。
  * 末日でなければ何もしない（手動実行は KOTO_LOTTERY_FORCE=1 で日付に関係なく動く）。
  * 秘密は環境変数（GitHub Secrets）から読み、コード・ログ・LINE 本文に出さない。
+ * 本機能は申込を行わない（抽選の枠を読んで知らせるだけ）。
  *
  * ローカル確認用: KOTO_LOTTERY_PRINT=1 なら LINE に送らず標準出力に出す
  * （LINE の環境変数は不要）。KOTO_HEADFUL=1 でブラウザを表示できる。
@@ -12,24 +13,39 @@ import type { Page } from "playwright";
 import { runLottery, type LotteryDriver, type LotterySummary } from "./lottery.js";
 import { dumpControls, launchContextPage } from "./browser.js";
 import { requireEnv } from "./env.js";
-import { login, type KotoCredentials } from "../adapters/koto-sports/index.js";
+import {
+  collectLotteryCells,
+  currentLotteryMonth,
+  login,
+  openLotteryGrid,
+  type KotoCredentials,
+} from "../adapters/koto-sports/index.js";
 import { isJapaneseHoliday } from "../adapters/koto-sports/holidays.js";
 import { pushLineMessage, type LinePushResult } from "../notify/line.js";
 import { createSentryReporter, flushSentry } from "../notify/sentry-reporter.js";
+import { effectiveRequestIntervalMs } from "../core/politeness.js";
+import type { TargetMonth } from "../lottery/format.js";
 
 /**
- * 抽選画面の操作。ログインは空き枠 crawl と共有する。抽選画面の移動と読み取りは、
- * 実際の画面を確かめてから作る（tasks 4〜5。抽選の申込画面は申込期間にしか開かない）。
+ * 抽選画面の操作。ログインと検索条件の指定は空き枠 crawl と共有する。
+ * 読み取りだけで、申込を確定する操作は持たない（#399 で別に作る）。
  */
 function createKotoLotteryDriver(page: Page, cred: KotoCredentials): LotteryDriver {
-  const notYet = async (): Promise<never> => {
-    throw new Error("抽選画面の操作は未実装です（実際の画面を確かめてから実装する）");
-  };
+  let target: TargetMonth | null = null;
   return {
     login: () => login(page, cred),
-    openLottery: notYet,
-    currentTargetMonth: notYet,
-    readCells: notYet,
+    openLottery: async (t) => {
+      target = t;
+      await openLotteryGrid(page);
+    },
+    currentTargetMonth: () => currentLotteryMonth(page),
+    readCells: async () => {
+      if (!target) throw new Error("対象月が決まる前に読み取りが呼ばれました");
+      return collectLotteryCells(page, {
+        target,
+        stepDelayMs: effectiveRequestIntervalMs(),
+      });
+    },
   };
 }
 

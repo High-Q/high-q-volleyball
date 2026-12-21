@@ -6,7 +6,7 @@ const noHoliday = () => false;
 function cell(overrides: Partial<LotteryCell> = {}): LotteryCell {
   return {
     facilityName: "深川スポーツセンター",
-    roomName: "大体育室 半面",
+    roomName: "大体育室", // 抽選の表は室場単位（半面は申込の次の画面で選ぶ）
     slotDate: "2027-04-03", // 土曜
     timeBand: "afternoon",
     capacity: 2,
@@ -16,7 +16,7 @@ function cell(overrides: Partial<LotteryCell> = {}): LotteryCell {
 }
 
 describe("filterLotteryCandidates", () => {
-  it("土日祝・3 時間帯・大体育室 半面・営業中の施設の枠を候補にする", () => {
+  it("土日祝・3 時間帯・大体育室・営業中の施設の枠を候補にする", () => {
     const cells = [
       cell({ slotDate: "2027-04-03", timeBand: "morning" }), // 土
       cell({ slotDate: "2027-04-04", timeBand: "afternoon" }), // 日
@@ -36,11 +36,8 @@ describe("filterLotteryCandidates", () => {
     expect(filterLotteryCandidates([cell({ timeBand: null })], noHoliday)).toEqual([]);
   });
 
-  it("大体育室 半面 以外の室場は除く", () => {
-    const cells = [
-      cell({ roomName: "大体育室 全面" }),
-      cell({ roomName: "小体育室" }),
-    ];
+  it("大体育室 以外の室場は除く", () => {
+    const cells = [cell({ roomName: "小体育室" }), cell({ roomName: "武道場" })];
     expect(filterLotteryCandidates(cells, noHoliday)).toEqual([]);
   });
 

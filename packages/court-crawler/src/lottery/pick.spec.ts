@@ -5,7 +5,7 @@ import type { LotteryCandidate } from "./types.js";
 function c(slotDate: string, facilityName = "深川スポーツセンター"): LotteryCandidate {
   return {
     facilityName,
-    roomName: "大体育室 半面",
+    roomName: "大体育室",
     slotDate,
     timeBand: "afternoon",
     capacity: 2,
