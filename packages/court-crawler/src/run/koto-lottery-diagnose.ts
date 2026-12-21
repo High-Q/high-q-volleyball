@@ -14,6 +14,7 @@
  *   button@フォーム名:名前        … form[name=フォーム名] の中のボタン
  *   select:name=value            … select[name=name] で value を選ぶ
  *   check:n                      … n 番目（0 始まり）のチェックボックスをチェック
+ *   click:CSS セレクタ            … 要素をクリック（href の無い枠のセル等。確定系の名前なら拒否）
  *   html:CSS セレクタ             … その要素の outerHTML を伏せ字処理して出す
  *   dump:ラベル                   … その時点の画面を出す（手順ごとには出さない。実行時間 15 分の上限対策）
  *   wait:ms                      … 待つ
@@ -157,6 +158,14 @@ async function runStep(page: Page, step: string): Promise<void> {
   }
   if (kind === "check") {
     await page.getByRole("checkbox").nth(Number(arg)).check();
+    return;
+  }
+  if (kind === "click") {
+    const el = page.locator(arg).first();
+    const label = await el.innerText().catch(() => "");
+    if (FORBIDDEN_CLICK.test(label)) throw new Error(`確定系の操作は押さない: ${label}`);
+    await el.click();
+    await page.waitForTimeout(1000); // politeness
     return;
   }
   if (kind === "link" || kind.startsWith("button")) {
