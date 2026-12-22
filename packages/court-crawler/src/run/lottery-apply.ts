@@ -22,19 +22,11 @@ import {
   redactSecrets,
   type LotteryApplyResult,
 } from "../lottery/format.js";
-import type { LotteryApplyStage, LotteryCandidate, TimeBand } from "../lottery/types.js";
+import type { LotteryApplyStage, LotteryCandidate, SlotView, TimeBand } from "../lottery/types.js";
 import type { LinePushResult } from "../notify/line.js";
 import type { LotteryStore, StoredCandidate } from "../store/lottery-store.js";
 
-/** 申込一覧・申込内容確認の 1 行（画面の表記のまま）。 */
-export interface SlotView {
-  /** 日付（`04/03(土)` や `2027/04/03`）。 */
-  monthDay: string;
-  /** 時間（`13:00～17:00`）。 */
-  time: string;
-  /** 室場名（`深川スポーツセンター大体育室 半面（最小：半面）`）。 */
-  roomText: string;
-}
+export type { SlotView } from "../lottery/types.js";
 
 /** 抽選の申込の画面操作（施設アダプタが実装する）。 */
 export interface LotteryApplyDriver {

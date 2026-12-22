@@ -66,3 +66,13 @@ export type LotteryApplyOutcome =
   | { kind: "skipped" }
   /** 失敗（段階と、LINE にだけ出す理由）。 */
   | { kind: "failed"; stage: LotteryApplyStage; reason: string };
+
+/** 抽選の申込一覧・申込内容確認の 1 行（画面の表記のまま）。 */
+export interface SlotView {
+  /** 日付（`04/03(土)` や `2027/04/03`）。 */
+  monthDay: string;
+  /** 時間（`13:00～17:00`）。 */
+  time: string;
+  /** 室場名（`深川スポーツセンター大体育室 半面（最小：半面）`）。 */
+  roomText: string;
+}

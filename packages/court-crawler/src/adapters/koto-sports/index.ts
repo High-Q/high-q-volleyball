@@ -9,3 +9,4 @@ export * from "./driver.js";
 export * from "./lottery-facilities.js";
 export * from "./lottery-parse.js";
 export * from "./lottery-driver.js";
+export * from "./lottery-apply-parse.js";
