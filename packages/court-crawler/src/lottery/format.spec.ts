@@ -4,13 +4,18 @@ import {
   formatFailureMessage,
   formatLotteryMessages,
   formatNoCandidatesMessage,
+  formatReminderMessage,
+  formatRoundStatusMessage,
+  formatUnfinishedMessage,
   MAX_BUBBLES,
 } from "./format.js";
 import { LINE_TEXT_MAX } from "../notify/line.js";
 import type { LotteryCandidate } from "./types.js";
+import type { StoredCandidate } from "../store/lottery-store.js";
 
 const noHoliday = () => false;
 const target = { year: 2027, month: 4 };
+const REPLY = { deadline: "12/31 23:30", resent: false };
 
 function c(overrides: Partial<LotteryCandidate> = {}): LotteryCandidate {
   return {
@@ -59,20 +64,51 @@ describe("formatLotteryMessages", () => {
   ];
   const recommended = [ranked[0]!, ranked[2]!];
 
-  it("1 つ目の吹き出しに対象月・締切・おすすめ（一覧の番号つき）・dry-run の注記がある", () => {
+  it("1 つ目の吹き出しに対象月・締切・おすすめ（一覧の番号つき）・返信の書き方と期限がある", () => {
     const [first] = formatLotteryMessages({
       target,
       deadline: "12/31 中",
       ranked,
       recommended,
       isHoliday: noHoliday,
+      reply: REPLY,
     });
     expect(first).toContain("2027年4月分");
     expect(first).toContain("締切: 12/31 中");
     expect(first).toContain("⭐ おすすめ（申込は 2 件まで）");
     expect(first).toContain("1. 4/3(土) 午後 深川");
     expect(first).toContain("3. 4/4(日) 午前 深川");
-    expect(first).toContain("申込はしていません");
+    expect(first).toContain("OK");
+    expect(first).toContain("1,3");
+    expect(first).toContain("NG");
+    expect(first).toContain("返信の期限: 12/31 23:30");
+    expect(first).not.toContain("番号はこの一覧のもの");
+  });
+
+  it("送り直しの一覧は、番号がこの一覧のものであることを先頭に書く", () => {
+    const [first] = formatLotteryMessages({
+      target,
+      deadline: "12/31 中",
+      ranked,
+      recommended,
+      isHoliday: noHoliday,
+      reply: { deadline: "12/31 23:30", resent: true },
+    });
+    expect(first!.split("\n").slice(0, 3).join("\n")).toContain("番号はこの一覧のもの");
+  });
+
+  it("保存に失敗したとき（reply: null）は、返信での申込が使えないことと入口 URL を書く", () => {
+    const [first] = formatLotteryMessages({
+      target,
+      deadline: "12/31 中",
+      ranked,
+      recommended,
+      isHoliday: noHoliday,
+      reply: null,
+    });
+    expect(first).toContain("返信での申込が使えません");
+    expect(first).toContain("https://yoyaku.koto-sports.net/");
+    expect(first).not.toContain("返信の期限");
   });
 
   it("全件を並べ替えた順の番号で一覧にする", () => {
@@ -82,6 +118,7 @@ describe("formatLotteryMessages", () => {
       ranked,
       recommended,
       isHoliday: noHoliday,
+      reply: REPLY,
     }).join("\n");
     const list = text.slice(text.indexOf("候補一覧"));
     expect(list).toContain("1. 4/3(土) 午後 深川");
@@ -104,6 +141,7 @@ describe("formatLotteryMessages", () => {
       ranked: many,
       recommended: many.slice(0, 2),
       isHoliday: noHoliday,
+      reply: REPLY,
     });
     expect(bubbles.length).toBeGreaterThan(1);
     expect(bubbles.length).toBeLessThanOrEqual(MAX_BUBBLES);
@@ -123,6 +161,7 @@ describe("formatLotteryMessages", () => {
       ranked: huge,
       recommended: huge.slice(0, 2),
       isHoliday: noHoliday,
+      reply: REPLY,
     });
     expect(bubbles).toHaveLength(MAX_BUBBLES);
     for (const b of bubbles) expect(b.length).toBeLessThanOrEqual(LINE_TEXT_MAX);
@@ -161,5 +200,73 @@ describe("formatFailureMessage", () => {
   it("理由が長いときは切り詰める", () => {
     const text = formatFailureMessage({ stage: "parse", reason: "x".repeat(2000), secrets: [] });
     expect(text.length).toBeLessThan(600);
+  });
+});
+
+function stored(listNo: number, over: Partial<StoredCandidate> = {}): StoredCandidate {
+  return {
+    ...c(),
+    id: `c${listNo}`,
+    listNo,
+    recommended: false,
+    applyStatus: "notified",
+    applyNote: null,
+    ...over,
+  };
+}
+
+describe("formatReminderMessage", () => {
+  it("まだ返信がないこと・おすすめ（一覧の番号）・期限・書き方を書く", () => {
+    const text = formatReminderMessage({
+      target,
+      replyDeadline: "12/31 23:30",
+      recommended: [stored(1, { recommended: true }), stored(4, { recommended: true, slotDate: "2027-04-10" })],
+      isHoliday: noHoliday,
+    });
+    expect(text).toContain("まだ返信がありません");
+    expect(text).toContain("1. 4/3(土) 午後 深川");
+    expect(text).toContain("4. 4/10(土) 午後 深川");
+    expect(text).toContain("12/31 23:30");
+    expect(text).toContain("NG");
+  });
+});
+
+describe("formatUnfinishedMessage", () => {
+  it("申込が終わっていない候補と、何か返信すれば再開できることを書く", () => {
+    const text = formatUnfinishedMessage({
+      target,
+      candidates: [stored(1, { applyStatus: "applied" }), stored(3, { applyStatus: "approved" })],
+      isHoliday: noHoliday,
+    });
+    expect(text).toContain("申込が終わっていません");
+    expect(text).toContain("3. 4/3(土) 午後 深川");
+    expect(text).toContain("何か返信すると");
+    expect(text).not.toContain("1. ");
+  });
+});
+
+describe("formatRoundStatusMessage", () => {
+  it("承認済みの回は、承認した候補の申込状況を書く（未承認は出さない）", () => {
+    const text = formatRoundStatusMessage({
+      target,
+      status: "approved",
+      candidates: [stored(1, { applyStatus: "applied" }), stored(2), stored(3, { applyStatus: "failed" })],
+      isHoliday: noHoliday,
+    });
+    expect(text).toContain("2027年4月分");
+    expect(text).toContain("1. 4/3(土) 午後 深川 → 申込済み");
+    expect(text).toContain("3. 4/3(土) 午後 深川 → 失敗");
+    expect(text).not.toContain("2. ");
+  });
+
+  it("申し込まないの回は、その旨を書く", () => {
+    const text = formatRoundStatusMessage({ target, status: "declined", candidates: [], isHoliday: noHoliday });
+    expect(text).toContain("申し込まない");
+  });
+});
+
+describe("formatFailureMessage の段階", () => {
+  it("DB の段階名を出す", () => {
+    expect(formatFailureMessage({ stage: "store", reason: "x", secrets: [] })).toContain("段階: DB");
   });
 });

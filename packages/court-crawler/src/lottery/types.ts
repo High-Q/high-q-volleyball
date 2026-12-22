@@ -34,6 +34,6 @@ export function lotteryRatio(c: Pick<LotteryCandidate, "capacity" | "applicants"
 /**
  * 失敗した段階（LINE の失敗通知に出す）。
  * login: ログイン / navigate: 抽選画面への移動 / target_month: 対象月の確認 /
- * parse: 枠の読み取り / notify: LINE 送信
+ * parse: 枠の読み取り / store: DB（候補の保存・回の読み取り。#399） / notify: LINE 送信
  */
-export type LotteryStage = "login" | "navigate" | "target_month" | "parse" | "notify";
+export type LotteryStage = "login" | "navigate" | "target_month" | "parse" | "store" | "notify";

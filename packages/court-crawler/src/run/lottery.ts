@@ -124,6 +124,7 @@ export async function runLottery(deps: LotteryDeps): Promise<LotterySummary> {
         ranked,
         recommended: pickRecommendations(ranked),
         isHoliday: deps.isHoliday,
+        reply: null, // 5.4 で候補の保存と結線する
       });
       summary = { status: "notified", scannedCells: cells.length, candidates: ranked.length };
     }

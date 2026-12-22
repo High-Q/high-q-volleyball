@@ -1,13 +1,14 @@
 /**
- * 抽選候補の LINE 文面（#398）。
- * 1 つ目の吹き出しの先頭に対象月・締切・おすすめ 2 件、続けて全件の番号付き一覧。
- * 番号は並べ替えた順そのまま（#399 で「番号を返信して承認する」のに使う）。
+ * 抽選候補の LINE 文面（#398・#399）。
+ * 1 つ目の吹き出しの先頭に対象月・締切・おすすめ 2 件・返信の書き方、続けて全件の番号付き一覧。
+ * 番号は並べ替えた順そのまま（返信の番号はこの一覧で引く）。
  */
 import { WEEKDAY_JA, dayOfWeekOfDate, parseYmd } from "../core/date.js";
 import { KOTO_BASE_URL } from "../adapters/koto-sports/config.js";
 import { findLotteryFacility } from "../adapters/koto-sports/lottery-facilities.js";
 import { LINE_MESSAGES_MAX, LINE_TEXT_MAX } from "../notify/line.js";
 import { LOTTERY_APPLY_LIMIT } from "./pick.js";
+import type { LotteryApplyStatus, LotteryRoundStatus, StoredCandidate } from "../store/lottery-store.js";
 import {
   lotteryRatio,
   type LotteryCandidate,
@@ -32,8 +33,28 @@ const STAGE_LABEL: Record<LotteryStage, string> = {
   navigate: "抽選画面への移動",
   target_month: "対象月の確認",
   parse: "枠の読み取り",
+  store: "DB",
   notify: "LINE 送信",
 };
+
+const APPLY_STATUS_LABEL: Record<LotteryApplyStatus, string> = {
+  notified: "未承認",
+  approved: "申込待ち",
+  applying: "申込中",
+  applied: "申込済み",
+  failed: "失敗",
+};
+
+/** 返信の書き方（LINE 返信の窓口 `supabase/functions/_shared/lottery-reply.ts` の解釈と合わせる）。 */
+function howToReply(replyDeadline: string): string[] {
+  return [
+    "📝 返信で申し込めます",
+    "・OK … おすすめを申し込む",
+    `・1,3 … 一覧の番号で選ぶ（${LOTTERY_APPLY_LIMIT} 件まで）`,
+    "・NG … 今月は申し込まない",
+    `返信の期限: ${replyDeadline}`,
+  ];
+}
 
 /** 失敗理由の最大文字数（LINE で読める長さに収める）。 */
 const REASON_MAX = 300;
@@ -57,16 +78,25 @@ function dateLabel(ymd: string, isHoliday: (ymd: string) => boolean): string {
   return `${p.month}/${p.day}(${WEEKDAY_JA[dow]}${suffix})`;
 }
 
+/** `1. 4/3(土) 午後 深川`（申込状況など、倍率の要らない行）。 */
+export function formatSlotLine(
+  c: Pick<LotteryCandidate, "facilityName" | "slotDate" | "timeBand">,
+  no: number,
+  isHoliday: (ymd: string) => boolean,
+): string {
+  const name = findLotteryFacility(c.facilityName)?.shortName ?? c.facilityName;
+  return `${no}. ${dateLabel(c.slotDate, isHoliday)} ${TIME_BAND_LABEL[c.timeBand]} ${name}`;
+}
+
 /** `1. 4/3(土) 午後 深川 応募6・枠2（3倍）` */
 export function formatCandidateLine(
   c: LotteryCandidate,
   no: number,
   isHoliday: (ymd: string) => boolean,
 ): string {
-  const name = findLotteryFacility(c.facilityName)?.shortName ?? c.facilityName;
   const ratio = lotteryRatio(c);
   const ratioLabel = ratio === null ? "-" : `${Number(ratio.toFixed(2))}倍`;
-  return `${no}. ${dateLabel(c.slotDate, isHoliday)} ${TIME_BAND_LABEL[c.timeBand]} ${name} 応募${c.applicants}・枠${c.capacity}（${ratioLabel}）`;
+  return `${formatSlotLine(c, no, isHoliday)} 応募${c.applicants}・枠${c.capacity}（${ratioLabel}）`;
 }
 
 export interface LotteryMessageInput {
@@ -78,6 +108,11 @@ export interface LotteryMessageInput {
   /** おすすめ（`ranked` の要素）。 */
   recommended: readonly LotteryCandidate[];
   isHoliday: (ymd: string) => boolean;
+  /**
+   * 返信の受付。`deadline` は返信の期限の表記（例: "12/31 23:30"）、`resent` は前日に送った
+   * 一覧を送り直すとき。null は候補の保存に失敗して、返信で申し込めないとき。
+   */
+  reply: { deadline: string; resent: boolean } | null;
 }
 
 /**
@@ -90,14 +125,16 @@ export function formatLotteryMessages(input: LotteryMessageInput): string[] {
 
   const header = [
     `🏐 体育館抽選の候補（${monthLabel(input.target)}）`,
+    ...(input.reply?.resent ? ["🔄 最新の倍率で送り直しました。番号はこの一覧のものです。"] : []),
     `締切: ${input.deadline}`,
     `候補 ${ranked.length} 件`,
     "",
     `⭐ おすすめ（申込は ${LOTTERY_APPLY_LIMIT} 件まで）`,
     ...recommended.map((c) => formatCandidateLine(c, numberOf(c), isHoliday)),
     "",
-    "※ まだ申込はしていません。スポーツネットで申し込んでください。",
-    KOTO_BASE_URL,
+    ...(input.reply
+      ? howToReply(input.reply.deadline)
+      : ["⚠️ 今回は返信での申込が使えません（記録に失敗しました）。スポーツネットで申し込んでください。", KOTO_BASE_URL]),
     "",
     "— 候補一覧 —",
   ].join("\n");
@@ -166,5 +203,60 @@ export function formatFailureMessage(input: {
     "",
     "締切に間に合うよう、スポーツネットで直接申し込んでください。",
     KOTO_BASE_URL,
+  ].join("\n");
+}
+
+/** 末日の夜遅くの再通知（まだ返信がない月）。番号は保存した一覧のもの。 */
+export function formatReminderMessage(input: {
+  target: TargetMonth;
+  replyDeadline: string;
+  recommended: readonly StoredCandidate[];
+  isHoliday: (ymd: string) => boolean;
+}): string {
+  return [
+    `⏰ 体育館抽選（${monthLabel(input.target)}）にまだ返信がありません`,
+    "返信がなければ、今月は申し込みません。",
+    "",
+    `⭐ おすすめ`,
+    ...input.recommended.map((c) => formatCandidateLine(c, c.listNo, input.isHoliday)),
+    "",
+    ...howToReply(input.replyDeadline),
+  ].join("\n");
+}
+
+/** 承認済みなのに申込が終わっていない候補があるとき（再通知の時刻に送る）。 */
+export function formatUnfinishedMessage(input: {
+  target: TargetMonth;
+  candidates: readonly StoredCandidate[];
+  isHoliday: (ymd: string) => boolean;
+}): string {
+  const unfinished = input.candidates.filter(
+    (c) => c.applyStatus === "approved" || c.applyStatus === "applying",
+  );
+  return [
+    `⚠️ 体育館抽選（${monthLabel(input.target)}）の申込が終わっていません`,
+    ...unfinished.map((c) => `${formatSlotLine(c, c.listNo, input.isHoliday)} → ${APPLY_STATUS_LABEL[c.applyStatus]}`),
+    "",
+    "何か返信すると申込を再開します。締切（今日中）までに終わらなければ、スポーツネットで申し込んでください。",
+    KOTO_BASE_URL,
+  ].join("\n");
+}
+
+/** 返信済みの月に一覧を送ろうとしたとき（手動実行）の、いまの状況。 */
+export function formatRoundStatusMessage(input: {
+  target: TargetMonth;
+  status: LotteryRoundStatus;
+  candidates: readonly StoredCandidate[];
+  isHoliday: (ymd: string) => boolean;
+}): string {
+  const head = `🏐 体育館抽選（${monthLabel(input.target)}）`;
+  if (input.status === "declined") {
+    return [head, "「今月は申し込まない」と返信済みです。一覧は送り直していません。"].join("\n");
+  }
+  const targets = input.candidates.filter((c) => c.applyStatus !== "notified");
+  return [
+    head,
+    "承認を受付済みのため、一覧は送り直していません。いまの申込状況:",
+    ...targets.map((c) => `${formatSlotLine(c, c.listNo, input.isHoliday)} → ${APPLY_STATUS_LABEL[c.applyStatus]}`),
   ].join("\n");
 }
