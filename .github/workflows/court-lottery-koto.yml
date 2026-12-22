@@ -2,18 +2,30 @@ name: court lottery (江東区スポーツネット 体育館抽選の候補)
 
 on:
   schedule:
-    # 抽選申込の締切日（末日）の夜に候補を LINE で届ける（#398）。cron は「末日」を書けないため
-    # 28〜31 日に起動し、スクリプトが「JST で明日が 1 日か」を判定して末日以外は何もせず終わる。
+    # 抽選申込の締切日（末日）の前日と当日の夜に候補を LINE で届ける（#398・#399）。cron は
+    # 「末日」「前日」を書けないため 27〜31 日に起動し、スクリプトが JST の日付で前日・末日を
+    # 判定して、それ以外の日は何もせず終わる。末日は返信待ちのときだけ送り直す。
     # 20:05 JST = 11:05 UTC。毎時 00 分は schedule が混んで遅れやすいので 5 分ずらす。
-    - cron: "5 11 28-31 * *"
+    - cron: "5 11 27-31 * *"
+    # 末日の 22:35 JST = 13:35 UTC に、未返信なら再通知する（#399）。返信の期限は 23:30。
+    # この cron の文字列は下の KOTO_LOTTERY_MODE の判定と一致させる。
+    - cron: "35 13 28-31 * *"
   workflow_dispatch:
     inputs:
       reason:
         description: "手動実行の理由 (例: 動作確認)"
         required: false
         default: "manual dispatch"
+      mode:
+        description: "notify=候補の一覧を送る / remind=再通知（未返信の確認）"
+        required: false
+        default: "notify"
+        type: choice
+        options:
+          - "notify"
+          - "remind"
       print_only:
-        description: "LINE に送らずログに出すだけ（通常は false）"
+        description: "LINE に送らずログに出すだけ・DB にも書かない（通常は false）"
         required: false
         default: "false"
         type: choice
@@ -44,7 +56,12 @@ jobs:
       KOTO_PASSWORD: ${{ secrets.KOTO_PASSWORD }}
       KOTO_LINE_CHANNEL_TOKEN: ${{ secrets.KOTO_LINE_CHANNEL_TOKEN }}
       KOTO_LINE_TO_USER_ID: ${{ secrets.KOTO_LINE_TO_USER_ID }}
+      # 抽選の状態（回と候補）を保存する DB（空き枠 crawl と同じ dev の Supabase・#399）。
+      KOTO_SUPABASE_URL: ${{ secrets.KOTO_SUPABASE_URL }}
+      KOTO_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.KOTO_SUPABASE_SERVICE_ROLE_KEY }}
       KOTO_SENTRY_DSN: ${{ secrets.KOTO_SENTRY_DSN }}
+      # 22:35 の cron なら再通知。手動実行は入力 mode に従う。それ以外は一覧の通知。
+      KOTO_LOTTERY_MODE: ${{ (github.event.schedule == '35 13 28-31 * *' || github.event.inputs.mode == 'remind') && 'remind' || 'notify' }}
       # 手動実行は末日でなくても動かす。
       KOTO_LOTTERY_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
       KOTO_LOTTERY_PRINT: ${{ github.event.inputs.print_only == 'true' && '1' || '' }}
