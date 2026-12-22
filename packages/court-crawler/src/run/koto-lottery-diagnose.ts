@@ -30,8 +30,11 @@ import { launchContextPage } from "./browser.js";
 import { requireEnv } from "./env.js";
 import { login, openLotteryGrid } from "../adapters/koto-sports/index.js";
 
-/** 押してはいけない名前（申込の確定・送信）。抽選の入口「抽選申込」等は通す。 */
-const FORBIDDEN_CLICK = /申込(む|する|確定|を確定)|申し込む|予約する|登録する|送信|確定|完了|申込内容/;
+/**
+ * 押してはいけない名前（申込の確定・送信）。抽選の入口「抽選申込」や申込一覧の入口
+ * 「抽選申込内容の確認と削除」は通す（確定ボタン「抽選申込」は assertClickable でボタンだけ拒否）。
+ */
+const FORBIDDEN_CLICK = /申込(む|する|確定|を確定)|申し込む|予約する|登録する|送信|確定|完了|^削除$/;
 
 /**
  * link: / button: で押してよい名前（完全一致）。申込を確定しない画面遷移だけを、役割（リンク /
