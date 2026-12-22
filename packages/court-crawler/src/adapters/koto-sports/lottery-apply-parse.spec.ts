@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { parseReservationTable } from "./lottery-apply-parse.js";
+import { findLotteryCell, parseReservationTable } from "./lottery-apply-parse.js";
 import { sameSlot } from "../../run/lottery-apply.js";
 
 function fixture(name: string): string {
@@ -59,5 +59,33 @@ describe("parseReservationTable（形の違う HTML）", () => {
     expect(parseReservationTable(html)).toEqual([
       { monthDay: "2027/04/10", time: "18:00～21:30", roomText: "亀戸スポーツセンター 大体育室 半面" },
     ]);
+  });
+});
+
+describe("findLotteryCell（抽選申込状況の表）", () => {
+  const html = fixture("lottery-20270403.html");
+
+  it("施設・室場・時間帯から、押すセルの id と応募数・枠数を返す", () => {
+    expect(
+      findLotteryCell(html, { facilityName: "深川スポーツセンター", roomName: "大体育室", timeBand: "afternoon" }),
+    ).toEqual({ id: "button_4_3", applicants: 5, capacity: 2 });
+    expect(
+      findLotteryCell(html, { facilityName: "有明スポーツセンター", roomName: "大体育室", timeBand: "night" }),
+    ).toEqual({ id: "button_6_5", applicants: 0, capacity: 2 });
+  });
+
+  it("同じ施設の小体育室と取り違えない", () => {
+    expect(
+      findLotteryCell(html, { facilityName: "スポーツ会館", roomName: "大体育室", timeBand: "morning" }),
+    ).toEqual({ id: "button_2_1", applicants: 2, capacity: 2 });
+  });
+
+  it("枠のない（Ｘ の）セル・ない施設は null", () => {
+    expect(
+      findLotteryCell(html, { facilityName: "有明スポーツセンター", roomName: "大体育室", timeBand: "morning" }),
+    ).toBeNull();
+    expect(
+      findLotteryCell(html, { facilityName: "新しいセンター", roomName: "大体育室", timeBand: "afternoon" }),
+    ).toBeNull();
   });
 });

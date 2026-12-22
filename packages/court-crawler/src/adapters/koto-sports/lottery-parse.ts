@@ -11,24 +11,24 @@ import type { LotteryCell } from "../../lottery/filter.js";
 import type { TimeBand } from "../../lottery/types.js";
 
 /** 列の開始時刻 → 時間帯（午前 9:00 / 午後 13:00 / 夜間 18:00）。それ以外のつなぎ区分は null。 */
-const BAND_BY_START: Record<string, TimeBand> = {
+export const BAND_BY_START: Record<string, TimeBand> = {
   "09:00": "morning",
   "13:00": "afternoon",
   "18:00": "night",
 };
 
-function startTime(th: HTMLElement): string | null {
+export function startTime(th: HTMLElement): string | null {
   const m = /(\d{1,2}):(\d{2})/.exec(th.text);
   return m ? `${(m[1] ?? "").padStart(2, "0")}:${m[2]}` : null;
 }
 
 /** 列番号（`tr0td{n}` / `tr{r}td{n}` の n）。 */
-function columnOf(el: HTMLElement): string | null {
+export function columnOf(el: HTMLElement): string | null {
   return /^tr\d+td(\d+)$/.exec(el.getAttribute("id") ?? "")?.[1] ?? null;
 }
 
 /** 行見出し `<th><strong>施設</strong><br>室場</th>` を施設名・室場名に分ける。 */
-function splitRowHeader(th: HTMLElement): { facilityName: string; roomName: string } | null {
+export function splitRowHeader(th: HTMLElement): { facilityName: string; roomName: string } | null {
   const strong = th.querySelector("strong");
   if (!strong) return null;
   const facilityName = strong.text.trim();

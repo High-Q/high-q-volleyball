@@ -7,7 +7,8 @@
  * run/lottery-apply.ts の sameSlot）。申込一覧の行の形は申込が入ってから確かめる（tasks 7.1）。
  */
 import { parse, type HTMLElement } from "node-html-parser";
-import type { SlotView } from "../../lottery/types.js";
+import { BAND_BY_START, columnOf, splitRowHeader, startTime } from "./lottery-parse.js";
+import type { LotteryCandidate, SlotView } from "../../lottery/types.js";
 
 function cellText(el: HTMLElement): string {
   // <br> は空白にしてから文字だけにする（「施設名<br>半面（…）」を 1 行に）。
@@ -47,4 +48,45 @@ export function parseReservationTable(html: string): SlotView[] {
     }
   }
   return rows;
+}
+
+/** 抽選申込状況で押すセル（`a.number` の id）と、そのセルの応募数・枠数。 */
+export interface LotteryCellTarget {
+  id: string;
+  applicants: number;
+  capacity: number;
+}
+
+/**
+ * 抽選申込状況（1 画面 1 日）の表から、施設・室場・時間帯のセルを探す。
+ * 行見出しの施設名・室場名が一致し、列見出しの開始時刻が時間帯に当たるセルの `a.number`。
+ * 枠のない（Ｘ の）セルや、id のないセルは null。
+ */
+export function findLotteryCell(
+  html: string,
+  target: Pick<LotteryCandidate, "facilityName" | "roomName" | "timeBand">,
+): LotteryCellTarget | null {
+  const root = parse(html);
+  let column: string | null = null;
+  for (const th of root.querySelectorAll("thead th")) {
+    const col = columnOf(th);
+    const start = startTime(th);
+    if (col && start && BAND_BY_START[start] === target.timeBand) column = col;
+  }
+  if (!column) return null;
+
+  for (const tr of root.querySelectorAll("tbody tr")) {
+    const th = tr.querySelector("th");
+    const header = th ? splitRowHeader(th) : null;
+    if (header?.facilityName !== target.facilityName || header.roomName !== target.roomName) continue;
+    for (const td of tr.querySelectorAll("td")) {
+      if (columnOf(td) !== column) continue;
+      const a = td.querySelector("a.number");
+      const m = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(a?.text ?? "");
+      const id = a?.getAttribute("id");
+      if (!a || !m || !id) return null;
+      return { id, applicants: Number(m[1]), capacity: Number(m[2]) };
+    }
+  }
+  return null;
 }
