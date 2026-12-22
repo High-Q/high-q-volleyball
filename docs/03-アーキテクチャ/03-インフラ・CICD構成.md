@@ -372,6 +372,7 @@ DROP した列に格納されていたデータは戻らない（ロールバッ
 |---|---|---|---|
 | `request-signup` | 「ゼロ滞留」signup フローのコード発行（#189） | OFF（未認証ユーザーが叩く） | `https://<project-ref>.supabase.co/functions/v1/request-signup` |
 | `verify-signup` | 同フローのコード検証 + auth.users / members 一括作成（#189） | OFF | `https://<project-ref>.supabase.co/functions/v1/verify-signup` |
+| `koto-lottery-line-webhook` | 江東区の体育館抽選の LINE 返信を受け、承認を記録して申込ジョブ（`court-lottery-apply-koto.yml`）を起動する（#399）。**dev だけに置く** | OFF（LINE から呼ばれる。`X-Line-Signature` の署名検証で守る） | `https://ydkejnlivlzypizrmhwh.supabase.co/functions/v1/koto-lottery-line-webhook`（LINE Developers の Webhook URL に登録） |
 
 ### デプロイ手順
 
@@ -382,6 +383,12 @@ pnpm exec supabase functions deploy verify-signup  --project-ref <project-ref> -
 ```
 
 `--no-verify-jwt` を付けるのは未認証ユーザーが直接呼び出すフロー（signup）だから。認証済みユーザー向け Function を追加する際はこのフラグを外す。
+
+`koto-lottery-line-webhook` は dev の Supabase にだけデプロイする（prd にはデプロイしない）。会員データのある本番に、公開の入口と申込用の鍵（GitHub token）を持ち込まないため。詳細は `openspec/changes/archive/*-koto-lottery-line-approval-apply/design.md` 決定 1。
+
+```bash
+pnpm exec supabase functions deploy koto-lottery-line-webhook --project-ref ydkejnlivlzypizrmhwh --no-verify-jwt
+```
 
 ### Edge Function Secrets
 
@@ -396,6 +403,16 @@ Supabase Dashboard → Edge Functions → Secrets に以下を登録する MUST:
 | `RESERVATION_BASE_URL` | dev: `https://high-q-reservation-dev.onrender.com` / 本番: `https://high-q-reservation.onrender.com` | 予約完了 / キャンセル / イベント中止メールのマイページ URL base。未設定時は本番既定値にフォールバック |
 | `MAIL_SUPPRESS_SEND` | dev / preview: `true` / 本番: 未設定 (false 相当) | dev / preview で会員 / オーナー宛実送信を一律抑制 |
 | `MAIL_ALLOWED_RECIPIENTS` | preview で翔太郎くん自身宛のみ実送信したいとき: 該当アドレスをカンマ区切り。通常は未設定 | 抑制モードを使わず allowList で限定送信したい場合の補助 |
+
+`koto-lottery-line-webhook` 用（dev の Supabase にだけ登録する・#399）:
+
+| Name | 値 | 用途 |
+|---|---|---|
+| `KOTO_LINE_CHANNEL_SECRET` | LINE Developers の Channel secret（空き枠通知と同じ公式アカウント） | webhook の署名検証。未設定なら全リクエストを 401 で拒否する |
+| `KOTO_LINE_CHANNEL_TOKEN` | GitHub Secrets の `KOTO_LINE_CHANNEL_TOKEN` と同じ値 | LINE の reply API で返事する |
+| `KOTO_LINE_OWNER_USER_ID` | GitHub Secrets の `KOTO_LINE_TO_USER_ID` と同じ値 | オーナー本人の返信だけを受け付ける |
+| `KOTO_GITHUB_DISPATCH_TOKEN` | fine-grained personal access token（対象: このリポジトリのみ・権限: Actions の Read and write のみ） | 申込ジョブの workflow_dispatch。期限が切れると返信への返事が「申込を始められませんでした」になる |
+| `KOTO_LOTTERY_APPLY_DRY_RUN` | `1`（任意） | 申込ジョブを dry-run で起動する（確定しない）。本番前の確認やサイト改修が疑わしいときに使う |
 
 `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` は Supabase が自動注入するため設定不要。
 

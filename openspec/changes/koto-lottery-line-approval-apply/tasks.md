@@ -53,10 +53,10 @@
 
 ## 8. 配備と設定
 
-- [ ] 8.1 返信の窓口を dev にデプロイする（`supabase/.temp/project-ref` を確かめてから `pnpm exec supabase functions deploy koto-lottery-line-webhook --project-ref ydkejnlivlzypizrmhwh --no-verify-jwt`）。prd にはデプロイしない
+- [x] 8.1 返信の窓口を dev にデプロイする（`supabase/.temp/project-ref` を確かめてから `pnpm exec supabase functions deploy koto-lottery-line-webhook --project-ref ydkejnlivlzypizrmhwh --no-verify-jwt`）。prd にはデプロイしない
 - [ ] 8.2 翔太郎くんに設定を案内する（値は Claude に共有しない）: ① GitHub で fine-grained token を作る（対象はこのリポジトリだけ・権限は Actions の Read and write だけ・有効期限を決めてカレンダーに入れる）② Supabase（dev）の Edge Function secrets に `KOTO_LINE_CHANNEL_SECRET` / `KOTO_LINE_CHANNEL_TOKEN` / `KOTO_LINE_OWNER_USER_ID` / `KOTO_GITHUB_DISPATCH_TOKEN` / `KOTO_LOTTERY_APPLY_DRY_RUN=1` を登録 ③ LINE Developers で webhook の URL（`https://ydkejnlivlzypizrmhwh.supabase.co/functions/v1/koto-lottery-line-webhook`）を登録し、「Webhook の利用」をオンにして「検証」が成功することを確かめる ④ LINE Official Account Manager で応答メッセージ（自動応答）をオフにする
 - [ ] 8.3 返信の窓口を確かめる（マージ前）: テーブルに試しの回と候補を入れ（期限は未来）、オーナーが LINE で「よろしく」「1,2,3」「OK」を送り、返事の文面と DB の変化を確かめる。この時点では申込の workflow が master にないので、起動の失敗の返事になることも確かめる。確かめたら試しの回を消す
-- [ ] 8.4 `docs/03-アーキテクチャ/03-インフラ・CICD構成.md` の Edge Function の一覧と secrets に、`koto-lottery-line-webhook`（dev だけに置く・JWT 検証なし・LINE の署名で守る）を足す
+- [x] 8.4 `docs/03-アーキテクチャ/03-インフラ・CICD構成.md` の Edge Function の一覧と secrets に、`koto-lottery-line-webhook`（dev だけに置く・JWT 検証なし・LINE の署名で守る）を足す
 
 ## 9. 確認と PR
 
