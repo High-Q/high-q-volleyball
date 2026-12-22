@@ -221,11 +221,19 @@ async function runStep(page: Page, step: string): Promise<void> {
     // 通すため、ここでは押さない（input の名前は value にあり innerText では読めないので、
     // 要素の種類と中身の形で判定する）。
     const el = page.locator(arg).first();
+    // 最大利用区分選択の「O」（全面 / 半面。form の外の input[type=image] で、onclickbutton が
+    // 選択の表示を切り替えるだけ。form の外なので押しても送信されない）も押してよい。
     const target = await el.evaluate((e: any) => ({
       tag: String(e.tagName).toLowerCase(),
       href: e.getAttribute("href") !== null,
       text: String(e.textContent ?? "").trim(),
+      saidaiO: e.tagName === "INPUT" && e.type === "image" && e.title === "O" && !e.form,
     }));
+    if (target.saidaiO) {
+      await el.click();
+      await page.waitForTimeout(1000); // politeness
+      return;
+    }
     if (target.tag !== "a" || target.href || !/^\d+\/\d+$/.test(target.text)) {
       throw new Error(`click: で押せるのは抽選の枠のセルだけ: ${target.tag} |${target.text.slice(0, 20)}|`);
     }
