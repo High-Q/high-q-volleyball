@@ -14,9 +14,9 @@
 
 ## 3. テーブル（Pillar 4）
 
-- [ ] 3.1 `supabase/templates/new_table.sql` を出発点に、`supabase/migrations/20261222000000_court_lottery_rounds_candidates.sql` を作る: `court_lottery_rounds` と `court_lottery_candidates`（列・CHECK・UNIQUE・FK は specs/data-schema のとおり）、`updated_at` は既存の `public.set_updated_at()` トリガ、RLS 有効化、`service_role` だけの policy、`anon` / `authenticated` は `revoke all`・`service_role` に CRUD の明示 GRANT、`-- ROLLBACK:` コメント（`20260808000000_court_availability_notifications.sql` と同じ形）
-- [ ] 3.2 CI の migration チェック（`scripts/static-checks/migrations/check-rls.sh` / `check-my-number.sh` / `check-rollback-comment.sh`）をローカルで通す
-- [ ] 3.3 dev に適用する（`supabase/.temp/project-ref` が dev = `ydkejnlivlzypizrmhwh` であることを確かめてから `pnpm db:push`）。`supabase db query --linked --file supabase/tests/verify_grants.sql` で、2 テーブルとも `service_role` だけに権限があることを確かめる
+- [x] 3.1 `supabase/templates/new_table.sql` を出発点に、`supabase/migrations/20261222000000_court_lottery_rounds_candidates.sql` を作る: `court_lottery_rounds` と `court_lottery_candidates`（列・CHECK・UNIQUE・FK は specs/data-schema のとおり）、`updated_at` は既存の `public.set_updated_at()` トリガ、RLS 有効化、`service_role` だけの policy、`anon` / `authenticated` は `revoke all`・`service_role` に CRUD の明示 GRANT、`-- ROLLBACK:` コメント（`20260808000000_court_availability_notifications.sql` と同じ形）
+- [x] 3.2 CI の migration チェック（`scripts/static-checks/migrations/check-rls.sh` / `check-my-number.sh` / `check-rollback-comment.sh`）をローカルで通す
+- [x] 3.3 dev に適用する（`supabase/.temp/project-ref` が dev = `ydkejnlivlzypizrmhwh` であることを確かめてから `pnpm db:push`）。`supabase db query --linked --file supabase/tests/verify_grants.sql` で、2 テーブルとも `service_role` だけに権限があることを確かめる
 
 ## 4. 返信の窓口（Edge Function・TDD）
 
