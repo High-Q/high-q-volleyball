@@ -34,27 +34,37 @@ import { login, openLotteryGrid } from "../adapters/koto-sports/index.js";
 const FORBIDDEN_CLICK = /申込(む|する|確定|を確定)|申し込む|予約する|登録する|送信|確定|完了|申込内容/;
 
 /**
- * link: / button: で押してよい名前（完全一致）。申込を確定しない画面遷移だけを置く。
- * 「抽選申込」はメニューの入口、「次へ」は日送りと最大利用区分選択への遷移（#398 spike で確認）。
+ * link: / button: で押してよい名前（完全一致）。申込を確定しない画面遷移だけを、役割（リンク /
+ * ボタン）ごとに置く。
+ *
+ * ⚠️ 申込内容確認の画面の**確定ボタンの名前は「抽選申込」**（画像 btn-takinou-tyusenmosikomi.gif・
+ * 2026-12-22 に確認）。メニューの入口リンクと同じ名前なので、「抽選申込」はリンクだけに許し、
+ * ボタンでは決して押さない。
  */
-const ALLOWED_CLICK = new Set([
-  "抽選申込",
-  "検索",
-  "次へ",
+const ALLOWED_LINKS = new Set([
+  "抽選申込", // メニューの入口（リンク）
+  "抽選申込内容の確認と削除", // 申込一覧の入口（リンク。削除は押さない）
+  "次へ", // 日送り
   "前へ",
-  "戻る",
-  "トップへ",
-  "メニューへ",
+]);
+const ALLOWED_BUTTONS = new Set([
+  "検索",
+  "次へ", // 抽選申込状況 → 最大利用区分選択 → 最小利用区分選択（onConfirmation は遷移・表示だけ）
+  "前へ戻る",
   // 最小利用区分選択の「内容確認へ」。checkedOkButton が gml_c_info_conf（内容の確認画面）へ
   // 送るだけで、申込は確定しない（2026-12-22 に関数のソースで確認）。
   "内容確認へ",
 ]);
 
-function assertClickable(name: string): void {
+function assertClickable(role: "link" | "button", name: string): void {
   if (FORBIDDEN_CLICK.test(name)) throw new Error(`確定系の操作は押さない: ${name}`);
+  if (role === "button" && name === "抽選申込") {
+    throw new Error("ボタンの「抽選申込」は申込の確定なので押さない");
+  }
+  const allowed = role === "link" ? ALLOWED_LINKS : ALLOWED_BUTTONS;
   // 部分一致（末尾 `*`）は、名前に「次へ」等を含む確定ボタンまで当たりうるので使わない。
-  if (name.endsWith("*") || !ALLOWED_CLICK.has(name)) {
-    throw new Error(`押してよい名前に入っていない: ${name}`);
+  if (name.endsWith("*") || !allowed.has(name)) {
+    throw new Error(`押してよい${role === "link" ? "リンク" : "ボタン"}の名前に入っていない: ${name}`);
   }
 }
 
@@ -245,9 +255,9 @@ async function runStep(page: Page, step: string): Promise<void> {
     return;
   }
   if (kind === "link" || kind.startsWith("button")) {
-    assertClickable(arg);
-    const { name, exact } = byName(arg);
     const [role, form] = kind.split("@") as ["link" | "button", string | undefined];
+    assertClickable(role, arg);
+    const { name, exact } = byName(arg);
     const scope = form ? page.locator(`form[name="${form}"]`) : page;
     await scope.getByRole(role, { name, exact }).first().click();
     await page.waitForLoadState("networkidle").catch(() => undefined);
