@@ -37,3 +37,32 @@ export function lotteryRatio(c: Pick<LotteryCandidate, "capacity" | "applicants"
  * parse: 枠の読み取り / store: DB（候補の保存・回の読み取り。#399） / notify: LINE 送信
  */
 export type LotteryStage = "login" | "navigate" | "target_month" | "parse" | "store" | "notify";
+
+/**
+ * 申込ジョブ（#399）の失敗した段階。
+ * login: ログイン / navigate: 抽選画面・申込一覧への移動 / select: 枠の選択（日付・セル・半面）/
+ * confirm: 申込内容確認と確定 / verify: 完了の確認（申込一覧に枠が出たか）/ store: DB / notify: LINE 送信
+ */
+export type LotteryApplyStage =
+  | "login"
+  | "navigate"
+  | "select"
+  | "confirm"
+  | "verify"
+  | "store"
+  | "notify";
+
+/** 候補ごとの申込の結果。 */
+export type LotteryApplyOutcome =
+  /** 確定し、申込一覧に枠が出たことを確かめた。 */
+  | { kind: "applied" }
+  /** 申込の前から申込一覧にあった（前回のジョブ・オーナーの手での申込）。確定はしていない。 */
+  | { kind: "already_applied" }
+  /** dry-run。申込内容確認まで進んで止めた。 */
+  | { kind: "dry_run" }
+  /** 確定は押したが、申込一覧に枠が見つからない（申込中のまま残す）。 */
+  | { kind: "unverified" }
+  /** 別のジョブが先に押さえていたので扱わなかった。 */
+  | { kind: "skipped" }
+  /** 失敗（段階と、LINE にだけ出す理由）。 */
+  | { kind: "failed"; stage: LotteryApplyStage; reason: string };
