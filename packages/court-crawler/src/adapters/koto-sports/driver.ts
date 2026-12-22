@@ -70,6 +70,15 @@ export async function login(page: Page, cred: KotoCredentials): Promise<void> {
 export async function openVolleyballGrid(page: Page): Promise<void> {
   step("予約申込");
   await page.getByRole("link", { name: "予約申込", exact: true }).click();
+  await searchVolleyballWeekendGrid(page);
+}
+
+/**
+ * 検索条件指定画面で 分類（体育館系）→ 施設全選択 → 種目（バレー）→ 室場全選択 →
+ * 曜日（土日祝）→ 検索 まで進め、最初のグリッドを表示する。
+ * 予約申込と抽選申込（#398）は同じ検索条件指定画面を通るので共有する。
+ */
+export async function searchVolleyballWeekendGrid(page: Page): Promise<void> {
   step("分類を選択（体育館系）");
   await page
     .locator('select[name="g_bunruicd_1_show"]')
@@ -107,8 +116,9 @@ export async function openVolleyballGrid(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle").catch(() => undefined);
   // グリッド確定（空き状況セルが描画される）まで待ってから読み取りに入る。
   // 空きセルは class を持たず予約画像だけなので、埋まり/対象外 class に加えて予約画像も待つ。
+  // 抽選の表は枠のあるセルが a.number（応募数/枠数）になる。
   await page
-    .locator('td.ng, td.empty, input[src*="timetable-o.gif"]')
+    .locator('td.ng, td.empty, input[src*="timetable-o.gif"], a.number')
     .first()
     .waitFor({ state: "attached", timeout: 15000 })
     .catch(() => undefined);
@@ -176,7 +186,7 @@ export async function collectAvailability(
  * 変われば true、timeout までに変わらなければ false（末尾に達したとみなす）。
  * ブラウザ closure を使わず Node 側で `page.content()` をポーリングして判定する。
  */
-async function waitForDateChange(
+export async function waitForDateChange(
   page: Page,
   prevDate: string,
   timeoutMs = 8000,
@@ -196,7 +206,7 @@ async function waitForDateChange(
  * `page.content()` を安全に読む。クライアント再描画中は
  * 「page is navigating」で失敗するため、短い待機を挟んで数回リトライする。
  */
-async function safeContent(page: Page, tries = 6, waitMs = 300): Promise<string> {
+export async function safeContent(page: Page, tries = 6, waitMs = 300): Promise<string> {
   for (let i = 0; i < tries - 1; i++) {
     try {
       return await page.content();

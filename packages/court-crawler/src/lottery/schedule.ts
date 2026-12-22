@@ -1,0 +1,44 @@
+/**
+ * 抽選の実行日と対象月の計算（#398）。実行環境のタイムゾーンに依存せず JST で判定する。
+ *
+ * 体育館の抽選申込期間は「利用月の 4 か月前の 20 日〜月末」（公社「スポーツ施設の予約方法」）。
+ * 締切の日（末日）に、実行月の 4 か月後の月を対象として候補を洗い出す。
+ */
+
+/** 抽選の対象月は実行月の何か月後か。 */
+export const LOTTERY_MONTHS_AHEAD = 4;
+
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/** `now` の JST での暦日。 */
+export function toJstYmd(now: Date): { year: number; month: number; day: number } {
+  const jst = new Date(now.getTime() + JST_OFFSET_MS);
+  return {
+    year: jst.getUTCFullYear(),
+    month: jst.getUTCMonth() + 1,
+    day: jst.getUTCDate(),
+  };
+}
+
+/**
+ * JST で今日が月の末日か（翌日が 1 日か）。cron は「末日」を書けないため、
+ * 28〜31 日に起動してこの判定で実行可否を決める。
+ */
+export function isLastDayOfMonthJst(now: Date): boolean {
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  return toJstYmd(tomorrow).day === 1;
+}
+
+/** JST の今月の末日（抽選申込の締切日）。手動実行の日でも締切は末日なので、通知にはこれを出す。 */
+export function lastDayOfMonthJst(now: Date): { month: number; day: number } {
+  const { year, month } = toJstYmd(now);
+  // Date.UTC の日に 0 を渡すと前月の末日になる（month は 1 始まりなので翌月 0 日 = 今月末）。
+  return { month, day: new Date(Date.UTC(year, month, 0)).getUTCDate() };
+}
+
+/** 抽選の対象月（JST の今月 + {@link LOTTERY_MONTHS_AHEAD} か月）。 */
+export function lotteryTargetMonth(now: Date): { year: number; month: number } {
+  const { year, month } = toJstYmd(now);
+  const index = year * 12 + (month - 1) + LOTTERY_MONTHS_AHEAD;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}

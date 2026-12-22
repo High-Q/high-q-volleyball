@@ -4,8 +4,9 @@
  * 秘密は環境変数（GitHub Secrets）から読み、コード・ログに出さない。
  */
 import { appendFileSync } from "node:fs";
-import { chromium, type Browser, type Page } from "playwright";
 import { runCrawl, type CrawlSummary } from "./crawl.js";
+import { dumpControls, launchContextPage } from "./browser.js";
+import { numEnv, requireEnv } from "./env.js";
 import {
   KOTO_BASE_URL,
   KOTO_FACILITY,
@@ -22,56 +23,6 @@ import {
   flushSentry,
 } from "../notify/sentry-reporter.js";
 import { effectiveRequestIntervalMs } from "../core/politeness.js";
-
-function requireEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) throw new Error(`環境変数 ${name} が未設定です`);
-  return v;
-}
-
-function numEnv(name: string, fallback: number): number {
-  const v = process.env[name];
-  const n = v == null ? NaN : Number(v);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-/** 失敗時の軽量診断: 現在 URL と、見えているボタン/リンクの名前を出す（PII なし想定）。 */
-async function dumpControls(page: Page): Promise<void> {
-  const clean = (texts: string[]) =>
-    texts
-      .map((t) => t.replace(/\s+/g, " ").trim())
-      .filter((t) => t.length > 0 && t.length < 40)
-      .slice(0, 40);
-  const [title, buttons, links] = await Promise.all([
-    page.title(),
-    page.getByRole("button").allInnerTexts(),
-    page.getByRole("link").allInnerTexts(),
-  ]);
-  console.error("[court-crawler] diag url:", page.url());
-  console.error("[court-crawler] diag title:", title);
-  console.error("[court-crawler] diag buttons:", JSON.stringify(clean(buttons)));
-  console.error("[court-crawler] diag links:", JSON.stringify(clean(links)));
-}
-
-/** 実ブラウザに近い context（headless・自動化検知の回避）。crawl / 診断で共通に使う。 */
-const CONTEXT_OPTIONS = {
-  locale: "ja-JP",
-  timezoneId: "Asia/Tokyo",
-  userAgent:
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  extraHTTPHeaders: { "Accept-Language": "ja,en-US;q=0.9,en;q=0.8" },
-} as const;
-
-/** browser を起動し、本番と同じ context / page を返す（診断と本番の環境差を作らない）。 */
-async function launchContextPage(): Promise<{ browser: Browser; page: Page }> {
-  const browser = await chromium.launch({
-    headless: !process.env.KOTO_HEADFUL,
-    args: ["--disable-blink-features=AutomationControlled"],
-  });
-  const context = await browser.newContext(CONTEXT_OPTIONS);
-  const page = await context.newPage();
-  return { browser, page };
-}
 
 /**
  * 空き検知 funnel を GitHub Actions の job summary に出す（DSN 未設定でも run 一覧で
@@ -138,7 +89,6 @@ async function main(): Promise<void> {
   // （LINE 実配信の確認用。通常運用では未設定＝大体育室 半面のみ）。
   const monitorAll = !!process.env.KOTO_MONITOR_ALL;
 
-  // ローカル動作確認用: KOTO_HEADFUL=1 でブラウザを表示して遷移を目視できる。
   const { browser, page } = await launchContextPage();
   try {
     const summary = await runCrawl({
