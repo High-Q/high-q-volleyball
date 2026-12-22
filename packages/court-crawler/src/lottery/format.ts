@@ -11,6 +11,8 @@ import { LOTTERY_APPLY_LIMIT } from "./pick.js";
 import type { LotteryApplyStatus, LotteryRoundStatus, StoredCandidate } from "../store/lottery-store.js";
 import {
   lotteryRatio,
+  type LotteryApplyOutcome,
+  type LotteryApplyStage,
   type LotteryCandidate,
   type LotteryStage,
   type TimeBand,
@@ -258,5 +260,98 @@ export function formatRoundStatusMessage(input: {
     head,
     "承認を受付済みのため、一覧は送り直していません。いまの申込状況:",
     ...targets.map((c) => `${formatSlotLine(c, c.listNo, input.isHoliday)} → ${APPLY_STATUS_LABEL[c.applyStatus]}`),
+  ].join("\n");
+}
+
+const APPLY_STAGE_LABEL: Record<LotteryApplyStage, string> = {
+  login: "ログイン",
+  navigate: "抽選画面・申込一覧への移動",
+  select: "枠の選択",
+  confirm: "申込内容確認と確定",
+  verify: "完了の確認",
+  store: "DB",
+  notify: "LINE 送信",
+};
+
+/** 候補ごとの申込の結果（{@link formatApplyResultMessage} の入力）。 */
+export interface LotteryApplyResult {
+  candidate: StoredCandidate;
+  outcome: LotteryApplyOutcome;
+  /** 申込の時点で抽選の表に出ていた応募数・枠数（読めたときだけ）。 */
+  counts?: { applicants: number; capacity: number };
+}
+
+function outcomeLabel(r: LotteryApplyResult, secrets: readonly string[]): string {
+  const o = r.outcome;
+  switch (o.kind) {
+    case "applied":
+      return r.counts
+        ? `申込済み（申込時 応募${r.counts.applicants}・枠${r.counts.capacity}）`
+        : "申込済み";
+    case "already_applied":
+      return "申込済み（申込一覧にありました）";
+    case "dry_run":
+      return "申込内容確認まで進みました（確定していません）";
+    case "unverified":
+      return "確認できず（確定は押しました）";
+    case "skipped":
+      return "別の実行で処理中";
+    case "failed": {
+      let reason = redactSecrets(o.reason, secrets);
+      if (reason.length > REASON_MAX) reason = `${reason.slice(0, REASON_MAX)}…`;
+      return `失敗（${APPLY_STAGE_LABEL[o.stage]}）: ${reason}`;
+    }
+  }
+}
+
+/** 申込ジョブの結果（候補ごと）を 1 通にまとめる。 */
+export function formatApplyResultMessage(input: {
+  target: TargetMonth;
+  results: readonly LotteryApplyResult[];
+  dryRun: boolean;
+  isHoliday: (ymd: string) => boolean;
+  secrets?: readonly string[];
+}): string {
+  const secrets = input.secrets ?? [];
+  const lines = [
+    input.dryRun
+      ? `🧪 体育館抽選の申込 dry-run（${monthLabel(input.target)}）`
+      : `🏐 体育館抽選の申込結果（${monthLabel(input.target)}）`,
+    ...input.results.map(
+      (r) => `${formatSlotLine(r.candidate, r.candidate.listNo, input.isHoliday)} → ${outcomeLabel(r, secrets)}`,
+    ),
+    "",
+  ];
+  if (input.dryRun) {
+    lines.push("※ dry-run のため確定していません。抽選サイトの申込状況は変わっていません。");
+  }
+  if (input.results.some((r) => r.outcome.kind === "unverified")) {
+    lines.push("⚠️ 申込できたか分からない枠があります。スポーツネットの申込一覧を確かめてください。");
+  }
+  if (input.results.some((r) => r.outcome.kind === "failed")) {
+    lines.push("失敗した枠は、締切までにスポーツネットで直接申し込めます。");
+  }
+  lines.push(
+    "申込の確認・取消はスポーツネットの「抽選申込内容の確認と削除」から。",
+    KOTO_BASE_URL,
+  );
+  return lines.join("\n");
+}
+
+/** 申込ジョブ全体の失敗（ログインできない等）の文面。 */
+export function formatApplyFailureMessage(input: {
+  stage: LotteryApplyStage;
+  reason: string;
+  secrets: readonly string[];
+}): string {
+  let reason = redactSecrets(input.reason, input.secrets);
+  if (reason.length > REASON_MAX) reason = `${reason.slice(0, REASON_MAX)}…`;
+  return [
+    "⚠️ 体育館抽選の申込に失敗しました（申込はしていません）",
+    `段階: ${APPLY_STAGE_LABEL[input.stage]}`,
+    `理由: ${reason}`,
+    "",
+    "何か返信すると申込をやり直します。締切に間に合わないときは、スポーツネットで直接申し込んでください。",
+    KOTO_BASE_URL,
   ].join("\n");
 }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   formatCandidateLine,
+  formatApplyFailureMessage,
+  formatApplyResultMessage,
   formatFailureMessage,
   formatLotteryMessages,
   formatNoCandidatesMessage,
@@ -268,5 +270,80 @@ describe("formatRoundStatusMessage", () => {
 describe("formatFailureMessage の段階", () => {
   it("DB の段階名を出す", () => {
     expect(formatFailureMessage({ stage: "store", reason: "x", secrets: [] })).toContain("段階: DB");
+  });
+});
+
+describe("formatApplyResultMessage", () => {
+  const base = {
+    target,
+    isHoliday: noHoliday,
+  };
+
+  it("候補ごとの結果と、申込の時点の応募数・枠数を書く", () => {
+    const text = formatApplyResultMessage({
+      ...base,
+      dryRun: false,
+      results: [
+        { candidate: stored(1), outcome: { kind: "applied" }, counts: { applicants: 5, capacity: 2 } },
+        {
+          candidate: stored(3, { slotDate: "2027-04-10" }),
+          outcome: { kind: "failed", stage: "confirm", reason: "申込の上限を超えています" },
+        },
+      ],
+    });
+    expect(text).toContain("2027年4月分");
+    expect(text).toContain("1. 4/3(土) 午後 深川 → 申込済み（申込時 応募5・枠2）");
+    expect(text).toContain("3. 4/10(土) 午後 深川 → 失敗（申込内容確認と確定）: 申込の上限を超えています");
+    expect(text).toContain("抽選申込内容の確認と削除");
+    expect(text).not.toContain("dry-run");
+  });
+
+  it("申込一覧にもともとあった枠・確かめられない枠・扱わなかった枠を書き分ける", () => {
+    const text = formatApplyResultMessage({
+      ...base,
+      dryRun: false,
+      results: [
+        { candidate: stored(1), outcome: { kind: "already_applied" } },
+        { candidate: stored(2), outcome: { kind: "unverified" } },
+        { candidate: stored(3), outcome: { kind: "skipped" } },
+      ],
+    });
+    expect(text).toContain("1. 4/3(土) 午後 深川 → 申込済み（申込一覧にありました）");
+    expect(text).toContain("2. 4/3(土) 午後 深川 → 確認できず");
+    expect(text).toContain("申込一覧を確かめてください");
+    expect(text).toContain("3. 4/3(土) 午後 深川 → 別の実行で処理中");
+  });
+
+  it("dry-run は、確定していないことをはっきり書く", () => {
+    const text = formatApplyResultMessage({
+      ...base,
+      dryRun: true,
+      results: [{ candidate: stored(1), outcome: { kind: "dry_run" } }],
+    });
+    expect(text).toContain("dry-run");
+    expect(text).toContain("1. 4/3(土) 午後 深川 → 申込内容確認まで進みました（確定していません）");
+  });
+
+  it("理由に秘密が入っていても伏せる", () => {
+    const text = formatApplyResultMessage({
+      ...base,
+      dryRun: false,
+      secrets: ["SECRET-PW"],
+      results: [
+        { candidate: stored(1), outcome: { kind: "failed", stage: "select", reason: "fill SECRET-PW" } },
+      ],
+    });
+    expect(text).not.toContain("SECRET-PW");
+    expect(text).toContain("***");
+  });
+});
+
+describe("formatApplyFailureMessage", () => {
+  it("申込ジョブ全体の失敗を、段階名・理由・入口 URL で書く（秘密は伏せる）", () => {
+    const text = formatApplyFailureMessage({ stage: "login", reason: "boom SECRET-PW", secrets: ["SECRET-PW"] });
+    expect(text).toContain("抽選の申込");
+    expect(text).toContain("段階: ログイン");
+    expect(text).not.toContain("SECRET-PW");
+    expect(text).toContain("https://yoyaku.koto-sports.net/");
   });
 });
