@@ -22,6 +22,7 @@
  *   html:CSS セレクタ             … その要素の outerHTML を伏せ字処理して出す
  *   dump:ラベル                   … その時点の画面を出す（手順ごとには出さない。実行時間 15 分の上限対策）
  *   wait:ms                      … 待つ
+ *   fn:関数名                     … ページの関数のソースを出す（押す前に、送信するかどうかを読むため）
  *   grid:                        … 抽選申込 → 検索条件 → 検索 まで進める（#398 の openLotteryGrid。読み取りだけ）
  */
 import type { Page } from "playwright";
@@ -179,6 +180,14 @@ async function runStep(page: Page, step: string): Promise<void> {
   const arg = step.slice(i + 1).trim();
   if (kind === "wait") {
     await page.waitForTimeout(Number(arg) || 1000);
+    return;
+  }
+  if (kind === "fn") {
+    if (!/^[A-Za-z_$][\w$]*$/.test(arg)) throw new Error(`関数名ではない: ${arg}`);
+    const src = (await page.evaluate(`String(window[${JSON.stringify(arg)}])`)) as string;
+    console.log(`[lottery-diag] ----- fn ${arg} begin -----`);
+    console.log(redact(src.slice(0, 6000)));
+    console.log(`[lottery-diag] ----- fn ${arg} end -----`);
     return;
   }
   if (kind === "grid") {
