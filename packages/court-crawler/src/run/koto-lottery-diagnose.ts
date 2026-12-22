@@ -24,6 +24,7 @@
  *   wait:ms                      … 待つ
  *   fn:関数名                     … ページの関数のソースを出す（押す前に、送信するかどうかを読むため）
  *   owner:CSS セレクタ            … 要素が属する form（name・action・method）と onclick を出す（押さない）
+ *   jsgrep:正規表現               … ページ内の script の本文から一致した前後 200 字を出す（押さずに動きを読むため）
  *   grid:                        … 抽選申込 → 検索条件 → 検索 まで進める（#398 の openLotteryGrid。読み取りだけ）
  */
 import type { Page } from "playwright";
@@ -80,6 +81,8 @@ let redactTargets: string[] = [];
 function redact(text: string): string {
   let out = text;
   for (const s of redactTargets) if (s) out = out.split(s).join("[伏せ字]");
+  // セッション ID は URL や onclick の中（`g_sessionid=...`）にも埋め込まれる。どこに出ても伏せる。
+  out = out.replace(/(sess(?:ion)?_?id=)[^&'"\s)]+/gi, "$1***");
   // 氏名は「〇〇 様」の形で出る想定。様を含む短い語は丸ごと伏せる。
   out = out.replace(/[^\s"'<>]{0,20}\s*様/g, "[名前]");
   return out;
@@ -223,6 +226,18 @@ async function runStep(page: Page, step: string): Promise<void> {
           : null,
       }));
       log("owner", info);
+    }
+    return;
+  }
+  if (kind === "jsgrep") {
+    const hits = (await page.evaluate(
+      `(() => { const re = new RegExp(${JSON.stringify(`[\\s\\S]{0,200}(?:${arg})[\\s\\S]{0,200}`)}, "g");
+        return [...document.scripts].map((s) => s.text || "").join("\\n/* ---- */\\n").match(re) || []; })()`,
+    )) as string[];
+    log("jsgrep-count", `${arg} → ${hits.length}`);
+    for (const h of hits.slice(0, 8)) {
+      console.log("[lottery-diag] ----- jsgrep hit -----");
+      console.log(redact(h));
     }
     return;
   }
