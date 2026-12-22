@@ -393,6 +393,11 @@ verify_jwt = false
 [functions.verify-signup]
 verify_jwt = false
 
+# Issue #399: LINE の webhook から呼ばれる（LINE は Supabase の JWT を持たない）。
+# 入口は X-Line-Signature の署名検証で守る。dev の Supabase にだけデプロイする。
+[functions.koto-lottery-line-webhook]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
