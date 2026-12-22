@@ -15,7 +15,6 @@
     "lint": "echo 'lint via root config' && exit 0",
     "crawl:koto": "tsx src/run/koto.ts",
     "lottery:koto": "tsx src/run/koto-lottery.ts",
-    "lottery:diagnose": "tsx src/run/koto-lottery-diagnose.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
