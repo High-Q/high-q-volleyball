@@ -60,7 +60,7 @@ function memoryStore(current: RoundWithCandidates | null = null, overrides: Part
     markReminded: vi.fn(async (roundId: string) => {
       reminded.push(roundId);
     }),
-    listApplyTargets: vi.fn(async () => []),
+    listApplyTargets: vi.fn(async () => null),
     claim: vi.fn(async () => true),
     markApplied: vi.fn(async () => undefined),
     markFailed: vi.fn(async () => undefined),

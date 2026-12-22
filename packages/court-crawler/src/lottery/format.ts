@@ -278,7 +278,7 @@ export interface LotteryApplyResult {
   candidate: StoredCandidate;
   outcome: LotteryApplyOutcome;
   /** 申込の時点で抽選の表に出ていた応募数・枠数（読めたときだけ）。 */
-  counts?: { applicants: number; capacity: number };
+  counts?: { applicants: number; capacity: number } | undefined;
 }
 
 function outcomeLabel(r: LotteryApplyResult, secrets: readonly string[]): string {

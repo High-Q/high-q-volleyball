@@ -41,7 +41,7 @@ function readOnlyStore(base: LotteryStore | null): LotteryStore {
         : { status: "saved" };
     },
     markReminded: async () => undefined,
-    listApplyTargets: async (target) => (base ? base.listApplyTargets(target) : []),
+    listApplyTargets: async () => (base ? base.listApplyTargets() : null),
     claim: async () => false,
     markApplied: async () => undefined,
     markFailed: async () => undefined,

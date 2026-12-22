@@ -65,8 +65,12 @@ export interface LotteryStore {
   saveNotifiedList(input: SaveNotifiedListInput): Promise<SaveNotifiedListResult>;
   /** 再通知した時刻を記録する。 */
   markReminded(roundId: string, now: Date): Promise<void>;
-  /** 申込の対象（承認済みの回の、承認済みと申込中のまま残った候補。番号の順）。 */
-  listApplyTargets(target: TargetMonth): Promise<StoredCandidate[]>;
+  /**
+   * 申込の対象。承認済みの回のうち、承認済みか申込中のまま残った候補がある最新の回と、
+   * その候補（番号の順）。なければ null。対象月で探さないのは、締切（末日 24:00）の直後に
+   * ジョブが動いても「締切後」と知らせられるようにするため（対象月は日付が変わると次の回に移る）。
+   */
+  listApplyTargets(): Promise<RoundWithCandidates | null>;
   /** 承認済み → 申込中 に変える。まだ承認済みのときだけ変え、変えられたら true。 */
   claim(candidateId: string): Promise<boolean>;
   /** 申込済みにする。 */
@@ -230,17 +234,26 @@ export function createLotteryStore(client: SupabaseClient): LotteryStore {
       fail("再通知の記録", error);
     },
 
-    async listApplyTargets(target) {
-      const round = await readRound(target);
-      if (!round || round.status !== "approved") return [];
-      const { data, error } = await client
-        .from(CANDIDATES)
-        .select(CANDIDATE_COLUMNS)
-        .eq("round_id", round.id)
-        .in("apply_status", ["approved", "applying"])
-        .order("list_no", { ascending: true });
-      fail("申込の対象の読み取り", error);
-      return ((data as CandidateRow[] | null) ?? []).map(fromCandidateRow);
+    async listApplyTargets() {
+      const { data: rounds, error } = await client
+        .from(ROUNDS)
+        .select(ROUND_COLUMNS)
+        .eq("status", "approved")
+        .order("target_month", { ascending: false })
+        .limit(3);
+      fail("申込の対象の回の読み取り", error);
+      for (const row of (rounds as RoundRow[] | null) ?? []) {
+        const { data, error: candError } = await client
+          .from(CANDIDATES)
+          .select(CANDIDATE_COLUMNS)
+          .eq("round_id", row.id)
+          .in("apply_status", ["approved", "applying"])
+          .order("list_no", { ascending: true });
+        fail("申込の対象の読み取り", candError);
+        const candidates = ((data as CandidateRow[] | null) ?? []).map(fromCandidateRow);
+        if (candidates.length > 0) return { round: fromRoundRow(row), candidates };
+      }
+      return null;
     },
 
     async claim(candidateId) {
