@@ -23,6 +23,7 @@
  *   dump:ラベル                   … その時点の画面を出す（手順ごとには出さない。実行時間 15 分の上限対策）
  *   wait:ms                      … 待つ
  *   fn:関数名                     … ページの関数のソースを出す（押す前に、送信するかどうかを読むため）
+ *   owner:CSS セレクタ            … 要素が属する form（name・action・method）と onclick を出す（押さない）
  *   grid:                        … 抽選申込 → 検索条件 → 検索 まで進める（#398 の openLotteryGrid。読み取りだけ）
  */
 import type { Page } from "playwright";
@@ -204,6 +205,25 @@ async function runStep(page: Page, step: string): Promise<void> {
     console.log(`[lottery-diag] ----- fn ${arg} begin -----`);
     console.log(redact(src.slice(0, 6000)));
     console.log(`[lottery-diag] ----- fn ${arg} end -----`);
+    return;
+  }
+  if (kind === "owner") {
+    const els = page.locator(arg);
+    const n = await els.count();
+    log("owner-count", `${arg} → ${n}`);
+    for (let i = 0; i < Math.min(n, 5); i++) {
+      const info = await els.nth(i).evaluate((e: any) => ({
+        tag: String(e.tagName).toLowerCase(),
+        title: e.getAttribute("title"),
+        text: String(e.textContent ?? "").trim().slice(0, 40),
+        href: e.getAttribute("href"),
+        onclick: e.getAttribute("onclick"),
+        form: e.form
+          ? { name: e.form.getAttribute("name"), action: e.form.getAttribute("action"), method: e.form.getAttribute("method") }
+          : null,
+      }));
+      log("owner", info);
+    }
     return;
   }
   if (kind === "grid") {
