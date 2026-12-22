@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { isLastDayOfMonthJst, lastDayOfMonthJst, lotteryTargetMonth, toJstYmd } from "./schedule.js";
+import {
+  isLastDayOfMonthJst,
+  lastDayOfMonthJst,
+  lotteryApplyDeadline,
+  lotteryReplyDeadline,
+  lotteryRunKind,
+  lotteryTargetMonth,
+  toJstYmd,
+} from "./schedule.js";
 
 describe("toJstYmd", () => {
   it("UTC では前日でも JST の暦日を返す", () => {
@@ -72,5 +80,60 @@ describe("lastDayOfMonthJst", () => {
   it("UTC ではまだ前月でも JST の月で判定する", () => {
     // JST 2027-01-01 05:00 = UTC 2026-12-31 20:00
     expect(lastDayOfMonthJst(new Date("2026-12-31T20:00:00Z"))).toEqual({ month: 1, day: 31 });
+  });
+});
+
+describe("lotteryRunKind", () => {
+  it("末日の前日 20:05 JST（UTC 11:05）は eve、末日は final", () => {
+    expect(lotteryRunKind(new Date("2026-12-30T11:05:00Z"))).toBe("eve");
+    expect(lotteryRunKind(new Date("2026-12-31T11:05:00Z"))).toBe("final");
+  });
+
+  it("30 日の月は 29 日が eve・30 日が final", () => {
+    expect(lotteryRunKind(new Date("2026-11-29T11:05:00Z"))).toBe("eve");
+    expect(lotteryRunKind(new Date("2026-11-30T11:05:00Z"))).toBe("final");
+  });
+
+  it("2 月（平年）は 27 日が eve・28 日が final", () => {
+    expect(lotteryRunKind(new Date("2027-02-27T11:05:00Z"))).toBe("eve");
+    expect(lotteryRunKind(new Date("2027-02-28T11:05:00Z"))).toBe("final");
+  });
+
+  it("2 月（うるう年）は 28 日が eve・29 日が final", () => {
+    expect(lotteryRunKind(new Date("2028-02-28T11:05:00Z"))).toBe("eve");
+    expect(lotteryRunKind(new Date("2028-02-29T11:05:00Z"))).toBe("final");
+  });
+
+  it("前日でも末日でもなければ null（27 日の起動で 31 日の月など）", () => {
+    expect(lotteryRunKind(new Date("2026-12-27T11:05:00Z"))).toBeNull();
+    expect(lotteryRunKind(new Date("2026-12-29T11:05:00Z"))).toBeNull();
+  });
+
+  it("JST 22:35（UTC 13:35）の再通知の時刻でも末日を正しく判定する", () => {
+    expect(lotteryRunKind(new Date("2026-12-31T13:35:00Z"))).toBe("final");
+  });
+});
+
+describe("lotteryReplyDeadline / lotteryApplyDeadline", () => {
+  it("返信の期限は今月末日の 23:30 JST、申込の締切は 24:00 JST", () => {
+    const now = new Date("2026-12-30T11:05:00Z");
+    expect(lotteryReplyDeadline(now).toISOString()).toBe("2026-12-31T14:30:00.000Z");
+    expect(lotteryApplyDeadline(now).toISOString()).toBe("2026-12-31T15:00:00.000Z");
+  });
+
+  it("30 日の月・2 月でも末日で計算する", () => {
+    expect(lotteryReplyDeadline(new Date("2026-11-29T11:05:00Z")).toISOString()).toBe(
+      "2026-11-30T14:30:00.000Z",
+    );
+    expect(lotteryApplyDeadline(new Date("2028-02-10T00:00:00Z")).toISOString()).toBe(
+      "2028-02-29T15:00:00.000Z",
+    );
+  });
+
+  it("UTC では前日になる JST の早朝でも、JST の今月で計算する", () => {
+    // 2027-01-01 08:00 JST = 2026-12-31 23:00 UTC → 1 月末
+    expect(lotteryApplyDeadline(new Date("2026-12-31T23:00:00Z")).toISOString()).toBe(
+      "2027-01-31T15:00:00.000Z",
+    );
   });
 });

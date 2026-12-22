@@ -42,3 +42,33 @@ export function lotteryTargetMonth(now: Date): { year: number; month: number } {
   const index = year * 12 + (month - 1) + LOTTERY_MONTHS_AHEAD;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 候補通知の定期起動での動き方（#399）。JST で明後日が 1 日なら `eve`（末日の前日）、
+ * 明日が 1 日なら `final`（末日）、それ以外は `null`（何もしない）。cron は「末日」「前日」を
+ * 書けないため、27〜31 日に起動してこの判定で決める。
+ */
+export function lotteryRunKind(now: Date): "eve" | "final" | null {
+  if (isLastDayOfMonthJst(now)) return "final";
+  if (toJstYmd(new Date(now.getTime() + 2 * DAY_MS)).day === 1) return "eve";
+  return null;
+}
+
+/** JST の今月末日の `hh:mm`（JST）を UTC の Date にする。`hh` が 24 なら翌日 0:00。 */
+function lastDayAtJst(now: Date, hh: number, mm: number): Date {
+  const { year, month } = toJstYmd(now);
+  const { day } = lastDayOfMonthJst(now);
+  return new Date(Date.UTC(year, month - 1, day, hh, mm) - JST_OFFSET_MS);
+}
+
+/** 返信の期限（今月末日の 23:30 JST）。申込に数分かかるため、サイトの受付終了 24:00 より前に締める。 */
+export function lotteryReplyDeadline(now: Date): Date {
+  return lastDayAtJst(now, 23, 30);
+}
+
+/** 抽選申込の締切（今月末日の 24:00 JST）。これを過ぎたら申込ジョブは申し込まない。 */
+export function lotteryApplyDeadline(now: Date): Date {
+  return lastDayAtJst(now, 24, 0);
+}
