@@ -45,6 +45,9 @@ const ALLOWED_CLICK = new Set([
   "戻る",
   "トップへ",
   "メニューへ",
+  // 最小利用区分選択の「内容確認へ」。checkedOkButton が gml_c_info_conf（内容の確認画面）へ
+  // 送るだけで、申込は確定しない（2026-12-22 に関数のソースで確認）。
+  "内容確認へ",
 ]);
 
 function assertClickable(name: string): void {
