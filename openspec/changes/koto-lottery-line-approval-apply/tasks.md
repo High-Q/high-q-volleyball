@@ -20,7 +20,7 @@
 
 ## 4. 返信の窓口（Edge Function・TDD）
 
-- [ ] 4.1 署名の検証を `supabase/functions/_shared/line-signature.ts` に作る: 受け取った本文そのままを channel secret で HMAC-SHA256 にかけ、base64 にして `X-Line-Signature` と比べる（Web Crypto を使い、Deno と vitest の両方で動く形）。比べるときは長さの違いも含めて、一致までの時間で中身が分からない比べ方にする。テスト（`_tests/line-signature.spec.ts`）: 正しい署名 / 1 文字違う / 署名なし / 本文を 1 バイト変えた / 空のイベント（LINE Developers の「検証」ボタン）
+- [x] 4.1 署名の検証を `supabase/functions/_shared/line-signature.ts` に作る: 受け取った本文そのままを channel secret で HMAC-SHA256 にかけ、base64 にして `X-Line-Signature` と比べる（Web Crypto を使い、Deno と vitest の両方で動く形）。比べるときは長さの違いも含めて、一致までの時間で中身が分からない比べ方にする。テスト（`_tests/line-signature.spec.ts`）: 正しい署名 / 1 文字違う / 署名なし / 本文を 1 バイト変えた / 空のイベント（LINE Developers の「検証」ボタン）
 - [ ] 4.2 webhook の本文からオーナーのテキストメッセージを取り出す関数を `_shared/line-webhook.ts` に作る: `events[]` のうち `type: "message"`・`message.type: "text"`・`source.type: "user"`・`source.userId` がオーナーのものだけを `{ text, replyToken }` にする。テスト: オーナーのテキスト / 他の人 / スタンプ / 友だち追加 / グループ / 複数イベント / 形の崩れた JSON
 - [ ] 4.3 返信の解釈を `_shared/lottery-reply.ts` の `parseLotteryReply` に作る: NFKC でならし、前後の空白を除く。`ok`（大小文字問わず）→ おすすめ、`ng` → 申し込まない、`/^\d+([,、\s]+\d+)*$/` → 番号（重複をまとめる・2 件まで）、それ以外 → 不明。テスト: spec「返信の解釈」の各シナリオ（`OK`・`ok`・`ＯＫ`・`1,3`・`1、3`・`１　３`・`NG`・`3,3`・`1,2,3`・`0`・`よろしく`・空文字）
 - [ ] 4.4 回の状態との判断を `_shared/lottery-reply.ts` の `decideLotteryReply` に作る（DB・通信を持たない関数）: 入力は解釈した返信・回（状態・返信の期限）・候補（番号・おすすめ・申込状況）・現在時刻。出力は「承認を記録して起動」「申し込まないを記録」「申込状況を返事して必要なら起動し直す」「期限後」「受付中の回なし」「番号の誤り」「書き方の案内」のどれかと、返事の文面。テスト: spec「返信と回の状態による判断」の各シナリオ、期限ちょうど（23:30:00 は受付外）、承認済みで全部終わっている（起動し直さない）
