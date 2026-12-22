@@ -5,8 +5,11 @@
  * 秘密は環境変数（GitHub Secrets）から読み、コード・ログ・LINE 本文に出さない。
  * 本機能は申込を行わない（抽選の枠を読んで知らせるだけ）。
  *
- * ローカル確認用: KOTO_LOTTERY_PRINT=1 なら LINE に送らず標準出力に出す
- * （LINE の環境変数は不要）。KOTO_HEADFUL=1 でブラウザを表示できる。
+ * 動き方: KOTO_LOTTERY_MODE=notify（既定・前日と末日の 20:05）/ remind（末日の 22:35・再通知・#399）。
+ * 抽選の状態（回と候補）は KOTO_SUPABASE_URL / KOTO_SUPABASE_SERVICE_ROLE_KEY の DB に保存する。
+ *
+ * ローカル確認用: KOTO_LOTTERY_PRINT=1 なら LINE に送らず標準出力に出し、DB にも書かない
+ * （LINE と DB の環境変数は不要。DB の環境変数があれば読むだけ使う）。KOTO_HEADFUL=1 でブラウザを表示できる。
  */
 import { appendFileSync } from "node:fs";
 import type { Page } from "playwright";
@@ -25,6 +28,25 @@ import { pushLineMessage, type LinePushResult } from "../notify/line.js";
 import { createSentryReporter, flushSentry } from "../notify/sentry-reporter.js";
 import { effectiveRequestIntervalMs } from "../core/politeness.js";
 import type { TargetMonth } from "../lottery/format.js";
+import { createSupabaseLotteryStore, type LotteryStore } from "../store/lottery-store.js";
+
+/** DB に書かない店（KOTO_LOTTERY_PRINT のとき）。読み取りは `base` があれば使う。 */
+function readOnlyStore(base: LotteryStore | null): LotteryStore {
+  return {
+    getRound: async (target) => (base ? base.getRound(target) : null),
+    saveNotifiedList: async (input) => {
+      const current = base ? await base.getRound(input.target) : null;
+      return current && current.round.status !== "pending"
+        ? { status: "kept", current }
+        : { status: "saved" };
+    },
+    markReminded: async () => undefined,
+    listApplyTargets: async (target) => (base ? base.listApplyTargets(target) : []),
+    claim: async () => false,
+    markApplied: async () => undefined,
+    markFailed: async () => undefined,
+  };
+}
 
 /**
  * 抽選画面の操作。ログインと検索条件の指定は空き枠 crawl と共有する。
@@ -50,12 +72,21 @@ function createKotoLotteryDriver(page: Page, cred: KotoCredentials): LotteryDriv
 }
 
 /** 結果を GitHub Actions の job summary に出す（ローカルでは何もしない）。 */
-function writeJobSummary(summary: LotterySummary): void {
+function writeJobSummary(mode: string, summary: LotterySummary): void {
   const path = process.env.GITHUB_STEP_SUMMARY;
   if (!path) return;
-  const lines = ["### 🏐 体育館抽選の候補", "", `- 結果: \`${summary.status}\``];
+  const lines = [
+    "### 🏐 体育館抽選の候補",
+    "",
+    `- 動き方: \`${mode}\``,
+    `- 結果: \`${summary.status}\``,
+  ];
   if (summary.status === "notified") {
-    lines.push(`- 読み取れた枠: ${summary.scannedCells}`, `- 候補: ${summary.candidates}`);
+    lines.push(
+      `- 読み取れた枠: ${summary.scannedCells}`,
+      `- 候補: ${summary.candidates}`,
+      `- 候補の保存: ${summary.stored ? "OK" : "失敗（返信での申込は使えない）"}`,
+    );
   } else if (summary.status === "no_candidates") {
     lines.push(`- 読み取れた枠: ${summary.scannedCells}`, "- 候補: 0");
   } else if (summary.status === "failed") {
@@ -67,6 +98,7 @@ function writeJobSummary(summary: LotterySummary): void {
 async function main(): Promise<void> {
   const reporter = createSentryReporter(process.env.KOTO_SENTRY_DSN);
   const printOnly = !!process.env.KOTO_LOTTERY_PRINT;
+  const mode = process.env.KOTO_LOTTERY_MODE === "remind" ? "remind" : "notify";
 
   const credentials = {
     userId: requireEnv("KOTO_USER_ID"),
@@ -78,11 +110,19 @@ async function main(): Promise<void> {
         channelToken: requireEnv("KOTO_LINE_CHANNEL_TOKEN"),
         toUserId: requireEnv("KOTO_LINE_TO_USER_ID"),
       };
+  const supabaseUrl = printOnly ? process.env.KOTO_SUPABASE_URL : requireEnv("KOTO_SUPABASE_URL");
+  const supabaseKey = printOnly
+    ? process.env.KOTO_SUPABASE_SERVICE_ROLE_KEY
+    : requireEnv("KOTO_SUPABASE_SERVICE_ROLE_KEY");
+  const realStore =
+    supabaseUrl && supabaseKey ? createSupabaseLotteryStore(supabaseUrl, supabaseKey) : null;
+  const store = printOnly || !realStore ? readOnlyStore(realStore) : realStore;
   const secrets = [
     credentials.userId,
     credentials.password,
     lineConfig?.channelToken ?? "",
     lineConfig?.toUserId ?? "",
+    supabaseKey ?? "",
   ];
 
   const notify = async (texts: readonly string[]): Promise<LinePushResult> => {
@@ -98,19 +138,25 @@ async function main(): Promise<void> {
     const summary = await runLottery({
       now: new Date(),
       force: !!process.env.KOTO_LOTTERY_FORCE,
+      mode,
+      store,
       driver: createKotoLotteryDriver(page, credentials),
       notify,
       reporter,
       isHoliday: isJapaneseHoliday,
       secrets,
     });
+    if (summary.status === "notified" && !summary.stored) {
+      // 通知は届いているが返信での申込が使えない。気づけるようジョブは失敗にする。
+      process.exitCode = 1;
+    }
     if (summary.status === "failed") {
       // 失敗時の軽量診断（PII なし想定）: URL と見えている操作要素の名前。
       await dumpControls(page).catch(() => undefined);
       process.exitCode = 1;
     }
     console.log("[court-lottery] summary", summary);
-    writeJobSummary(summary);
+    writeJobSummary(mode, summary);
   } finally {
     await browser.close();
     await flushSentry();
