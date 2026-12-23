@@ -9,6 +9,7 @@
  */
 import { parse, type HTMLElement } from "node-html-parser";
 import { BAND_BY_START, columnOf, splitRowHeader, startTime } from "./lottery-parse.js";
+import { sameApplication } from "../../lottery/applied.js";
 import type { LotteryCandidate, SlotView } from "../../lottery/types.js";
 
 function cellText(el: HTMLElement): string {
@@ -28,30 +29,69 @@ function headerIndex(table: HTMLElement): Map<string, number> {
   return map;
 }
 
-/** `table.reservation` の各行を、日付・時間・室場名の表記で返す。読めなければ 0 行。 */
+interface ReservationColumns {
+  date: number;
+  time: number;
+  room: number;
+  status: number | undefined;
+}
+
+/** 見出しから列の位置を決める。日付・時間・室場名がそろわない表は null。 */
+function reservationColumns(table: HTMLElement): ReservationColumns | null {
+  const cols = headerIndex(table);
+  const date = cols.get("日付");
+  const time = cols.get("時間");
+  const room = cols.get("室場名");
+  if (date === undefined || time === undefined || room === undefined) return null;
+  return { date, time, room, status: cols.get("申込状態") };
+}
+
+/** 1 行を読む。読めなければ null。 */
+function readReservationRow(tr: HTMLElement, cols: ReservationColumns): SlotView | null {
+  const tds = tr.querySelectorAll("td");
+  const date = tds[cols.date];
+  const time = tds[cols.time];
+  const room = tds[cols.room];
+  if (!date || !time || !room) return null;
+  const view: SlotView = { monthDay: cellText(date), time: cellText(time), roomText: cellText(room) };
+  const status = cols.status === undefined ? undefined : tds[cols.status];
+  if (status) view.status = cellText(status);
+  return view.monthDay && view.time && view.roomText ? view : null;
+}
+
+/** `table.reservation` の各行を、日付・時間・室場名（・申込状態）の表記で返す。読めなければ 0 行。 */
 export function parseReservationTable(html: string): SlotView[] {
   const root = parse(html);
   const rows: SlotView[] = [];
   for (const table of root.querySelectorAll("table.reservation")) {
-    const cols = headerIndex(table);
-    const dateCol = cols.get("日付");
-    const timeCol = cols.get("時間");
-    const roomCol = cols.get("室場名");
-    const statusCol = cols.get("申込状態");
-    if (dateCol === undefined || timeCol === undefined || roomCol === undefined) continue;
+    const cols = reservationColumns(table);
+    if (!cols) continue;
     for (const tr of table.querySelectorAll("tbody tr")) {
-      const tds = tr.querySelectorAll("td");
-      const date = tds[dateCol];
-      const time = tds[timeCol];
-      const room = tds[roomCol];
-      if (!date || !time || !room) continue;
-      const view: SlotView = { monthDay: cellText(date), time: cellText(time), roomText: cellText(room) };
-      const status = statusCol === undefined ? undefined : tds[statusCol];
-      if (status) view.status = cellText(status);
-      if (view.monthDay && view.time && view.roomText) rows.push(view);
+      const view = readReservationRow(tr, cols);
+      if (view) rows.push(view);
     }
   }
   return rows;
+}
+
+/**
+ * 申込一覧で、取り消す申込の行の位置（`table.reservation tbody tr` の順）を返す。
+ * その行に一覧の「取消」ボタン（`OnCancel`）がなければ null。
+ */
+export function findCancelRowIndex(html: string, target: SlotView): number | null {
+  const table = parse(html).querySelector("table.reservation");
+  const cols = table ? reservationColumns(table) : null;
+  if (!table || !cols) return null;
+  const trs = table.querySelectorAll("tbody tr");
+  for (const [i, tr] of trs.entries()) {
+    const view = readReservationRow(tr, cols);
+    if (!view || !sameApplication(view, target)) continue;
+    const button = tr
+      .querySelectorAll('input[type="button"]')
+      .find((b) => b.getAttribute("value") === "取消" && (b.getAttribute("onclick") ?? "").startsWith("OnCancel("));
+    return button ? i : null;
+  }
+  return null;
 }
 
 /** 抽選申込状況で押すセル（`a.number` の id）と、そのセルの応募数・枠数。 */

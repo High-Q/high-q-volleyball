@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { findLotteryCell, parseReservationTable } from "./lottery-apply-parse.js";
+import { findCancelRowIndex, findLotteryCell, parseReservationTable } from "./lottery-apply-parse.js";
 import { sameSlot } from "../../run/lottery-apply.js";
 
 function fixture(name: string): string {
@@ -116,5 +116,35 @@ describe("findLotteryCell（抽選申込状況の表）", () => {
     expect(
       findLotteryCell(html, { facilityName: "新しいセンター", roomName: "大体育室", timeBand: "afternoon" }),
     ).toBeNull();
+  });
+});
+
+describe("findCancelRowIndex（申込一覧の取消ボタンの行）", () => {
+  const html = fixture("lottery-applied-list.html");
+  const [first, second] = parseReservationTable(html);
+
+  it("取り消す申込の行の位置（tbody の tr の順）を返す", () => {
+    expect(findCancelRowIndex(html, first!)).toBe(0);
+    expect(findCancelRowIndex(html, second!)).toBe(1);
+  });
+
+  it("一覧にない申込は null", () => {
+    expect(findCancelRowIndex(html, { ...first!, monthDay: "04/03(土)" })).toBeNull();
+  });
+
+  it("取消ボタンのない行は null", () => {
+    const noButton = html.replace(/<input type="button"[^>]*value="取消"[^>]*>/, "");
+    expect(findCancelRowIndex(noButton, first!)).toBeNull();
+  });
+});
+
+describe("parseReservationTable（取消の確認画面）", () => {
+  it("取り消す 1 件を読み、一覧の行と同じ申込だと分かる", async () => {
+    const { sameApplication } = await import("../../lottery/applied.js");
+    const rows = parseReservationTable(fixture("lottery-cancel-conf.html"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ monthDay: "04/10(土)", roomText: "スポーツ会館大体育室 半面（最小：半面）" });
+    const [listRow] = parseReservationTable(fixture("lottery-applied-list.html"));
+    expect(sameApplication(listRow!, rows[0]!)).toBe(true);
   });
 });
