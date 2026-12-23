@@ -384,7 +384,7 @@ pnpm exec supabase functions deploy verify-signup  --project-ref <project-ref> -
 
 `--no-verify-jwt` を付けるのは未認証ユーザーが直接呼び出すフロー（signup）だから。認証済みユーザー向け Function を追加する際はこのフラグを外す。
 
-`koto-lottery-line-webhook` は dev の Supabase にだけデプロイする（prd にはデプロイしない）。会員データのある本番に、公開の入口と申込用の鍵（GitHub token）を持ち込まないため。詳細は `openspec/changes/archive/*-koto-lottery-line-approval-apply/design.md` 決定 1。
+`koto-lottery-line-webhook` は dev の Supabase にだけデプロイする（prd にはデプロイしない）。会員データのある本番に、公開の入口と申込用の鍵（GitHub token）を持ち込まないため。詳細は `openspec/changes/archive/2026-12-23-koto-lottery-line-approval-apply/design.md` 決定 1。
 
 ```bash
 pnpm exec supabase functions deploy koto-lottery-line-webhook --project-ref ydkejnlivlzypizrmhwh --no-verify-jwt
