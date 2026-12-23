@@ -52,6 +52,10 @@ describe("approvedText", () => {
     expect(text).not.toContain("dry-run");
   });
 
+  it("いま申し込んである枠のうち、この内容にないものは取り消すことを書く（置き換え）", () => {
+    expect(approvedText([cand(1)], false)).toContain("この内容にないものは取り消します");
+  });
+
   it("dry-run の設定なら、申込はしないことを書く", () => {
     expect(approvedText([cand(1)], true)).toContain("dry-run");
   });

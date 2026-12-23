@@ -201,6 +201,7 @@ export function approvedText(picked: readonly LotteryCandidateView[], dryRun: bo
   return [
     `✅ 受け付けました。次の ${picked.length} 件を抽選に申し込みます。`,
     ...picked.map((c) => `${c.listNo}. ${slotLabel(c)}（半面）`),
+    "いま申し込んである枠のうち、この内容にないものは取り消します。",
     "",
     "結果は数分〜20 分ほどで届きます。違う枠なら、申込のあとにスポーツネットで取り消してください。",
     ...(dryRun ? ["", "※ いまは dry-run の設定です。確定の直前で止まり、申込はしません。"] : []),

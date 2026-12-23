@@ -338,6 +338,67 @@ describe("formatApplyResultMessage", () => {
   });
 });
 
+describe("formatApplyResultMessage: 置き換えの取消", () => {
+  const row = {
+    monthDay: "04/17(土)",
+    time: "13:00～ 17:00",
+    roomText: "亀戸スポーツセンター大体育室 半面（最小：半面）",
+    status: "申込中",
+  };
+
+  it("取り消した申込を、結果ごとに書く", () => {
+    const text = formatApplyResultMessage({
+      target,
+      isHoliday: noHoliday,
+      dryRun: false,
+      results: [{ candidate: stored(1), outcome: { kind: "applied" } }],
+      cancellations: [
+        { row, outcome: { kind: "cancelled" } },
+        { row: { ...row, monthDay: "04/29(木)" }, outcome: { kind: "cancel_failed", stage: "cancel", reason: "画面が違う" } },
+        { row: { ...row, monthDay: "04/24(土)" }, outcome: { kind: "cancel_unverified" } },
+      ],
+    });
+    expect(text).toContain("承認にない申込の取消");
+    expect(text).toContain("・4/17(土) 午後 亀戸 → 取消済み");
+    expect(text).toContain("・4/29(木) 午後 亀戸 → 取消に失敗（申込の取消）: 画面が違う");
+    expect(text).toContain("・4/24(土) 午後 亀戸 → 取消を確認できず");
+    expect(text).not.toContain("取り消したのに申し込めなかった");
+  });
+
+  it("取り消したのに申し込めなかった枠があれば、はっきり書く", () => {
+    const text = formatApplyResultMessage({
+      target,
+      isHoliday: noHoliday,
+      dryRun: false,
+      results: [{ candidate: stored(1), outcome: { kind: "failed", stage: "select", reason: "上限" } }],
+      cancellations: [{ row, outcome: { kind: "cancelled" } }],
+    });
+    expect(text).toContain("取り消したのに申し込めなかった枠があります");
+  });
+
+  it("dry-run の取消は、取り消していないことを書く", () => {
+    const text = formatApplyResultMessage({
+      target,
+      isHoliday: noHoliday,
+      dryRun: true,
+      results: [],
+      cancellations: [{ row, outcome: { kind: "cancel_dry_run" } }],
+    });
+    expect(text).toContain("取消の確認画面まで進みました（取り消していません）");
+  });
+
+  it("取り消すものがなければ、取消の段落を出さない", () => {
+    const text = formatApplyResultMessage({
+      target,
+      isHoliday: noHoliday,
+      dryRun: false,
+      results: [{ candidate: stored(1), outcome: { kind: "applied" } }],
+      cancellations: [],
+    });
+    expect(text).not.toContain("承認にない申込の取消");
+  });
+});
+
 describe("formatApplyFailureMessage", () => {
   it("申込ジョブ全体の失敗を、段階名・理由・入口 URL で書く（秘密は伏せる）", () => {
     const text = formatApplyFailureMessage({ stage: "login", reason: "boom SECRET-PW", secrets: ["SECRET-PW"] });
