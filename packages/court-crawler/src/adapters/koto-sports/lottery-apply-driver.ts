@@ -23,7 +23,7 @@
  */
 import type { Dialog, Page } from "playwright";
 import { login, safeContent, waitForDateChange, type KotoCredentials } from "./driver.js";
-import { openLotteryGrid } from "./lottery-driver.js";
+import { clickLotteryMenu, openLotteryGrid } from "./lottery-driver.js";
 import { parseReiwaDate } from "./parse.js";
 import { findCancelRowIndex, findLotteryCell, parseReservationTable } from "./lottery-apply-parse.js";
 import type { LotteryApplyDriver } from "../../run/lottery-apply.js";
@@ -97,11 +97,15 @@ export async function readLotteryAppliedSlots(
   opts: Pick<LotteryApplyDriverOptions, "stepDelayMs" | "navTimeoutMs"> = {},
 ): Promise<SlotView[]> {
   step("申込一覧");
-  await viaLotteryMenu(page, async () => {
-    await page.getByRole("link", { name: "抽選申込内容の確認と削除", exact: true }).first().click();
-    await waitForLotteryPage(page, /gml_s_c_list/, "抽選申込内容一覧", opts.navTimeoutMs ?? 20000);
-  });
-  await page.waitForTimeout(opts.stepDelayMs ?? 1000);
+  // すでに申込一覧にいるなら移らずに読む（いまの画面のメニュー項目は押せないため）。
+  // この画面にいる間は操作をしていないので、表示されている内容がいまの申込一覧。
+  if (!/\/gml_s_c_list$/.test(new URL(page.url()).pathname)) {
+    await viaLotteryMenu(page, async () => {
+      await clickLotteryMenu(page, "抽選申込内容の確認と削除");
+      await waitForLotteryPage(page, /gml_s_c_list/, "抽選申込内容一覧", opts.navTimeoutMs ?? 20000);
+    });
+    await page.waitForTimeout(opts.stepDelayMs ?? 1000);
+  }
   return parseReservationTable(await safeContent(page));
 }
 

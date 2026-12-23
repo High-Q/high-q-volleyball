@@ -130,8 +130,10 @@ class StageError extends Error {
   }
 }
 
+/** 例外の理由（1 行目だけ。Playwright の「Call log:」以降の長い呼び出しログは LINE に出さない）。 */
 function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  const text = e instanceof Error ? e.message : String(e);
+  return text.split("\n")[0]?.trim() || text;
 }
 
 async function stage<T>(name: LotteryApplyStage, fn: () => Promise<T>): Promise<T> {

@@ -24,10 +24,26 @@ function step(msg: string): void {
   console.log(`[court-lottery] step: ${msg}`);
 }
 
+/**
+ * 左メニューの項目を押す。メニューは JavaScript つきの `<a>` で、**いま開いている画面の項目は
+ * リンクとして押せない形**になる（#399 マージ後テストで、申込一覧から申込一覧へ移ろうとして
+ * 30 秒待って失敗した）。押せる形でなければ、いったん「トップページへ戻る」を経由してから押す。
+ */
+export async function clickLotteryMenu(page: Page, name: string): Promise<void> {
+  const link = () => page.getByRole("link", { name, exact: true }).first();
+  if ((await link().count()) === 0) {
+    step(`メニュー「${name}」はこの画面では押せないので、トップページを経由する`);
+    await page.getByRole("link", { name: "トップページへ戻る", exact: true }).first().click();
+    await page.waitForLoadState("domcontentloaded").catch(() => undefined);
+    await link().waitFor({ state: "visible", timeout: 15000 });
+  }
+  await link().click();
+}
+
 /** ログイン後、抽選申込 → 検索条件（体育館・バレー・全施設・土日祝）→ 検索 まで進める。 */
 export async function openLotteryGrid(page: Page): Promise<void> {
   step("抽選申込");
-  await page.getByRole("link", { name: "抽選申込", exact: true }).click();
+  await clickLotteryMenu(page, "抽選申込");
   await searchVolleyballWeekendGrid(page);
   step("抽選申込状況を表示");
 }
