@@ -419,3 +419,31 @@ export function formatApplyFailureMessage(input: {
     KOTO_BASE_URL,
   ].join("\n");
 }
+
+/**
+ * 文面をログに出すとき（KOTO_LOTTERY_PRINT）用に、オーナーの申込にあたる行を伏せる。
+ * 「いまの申込」の枠の行と、申込状況の行（`… → 申込済み` など）。public な Actions のログに
+ * オーナーの申込（日付・施設）を出さないため（design 決定 8）。候補一覧の行は公開の空き状況なので残す。
+ */
+export function maskCurrentApplications(text: string): string {
+  const lines = text.split("\n");
+  const out: string[] = [];
+  let inSection = false;
+  let masked = false;
+  for (const line of lines) {
+    if (line.startsWith("📌 いまの申込（")) {
+      inSection = true;
+      masked = false;
+      out.push(line);
+      continue;
+    }
+    if (inSection && line.startsWith("・")) {
+      if (!masked) out.push("・（ログでは伏せています）");
+      masked = true;
+      continue;
+    }
+    inSection = false;
+    out.push(line.includes(" → ") ? "（ログでは伏せています）" : line);
+  }
+  return out.join("\n");
+}

@@ -29,7 +29,7 @@ import { isJapaneseHoliday } from "../adapters/koto-sports/holidays.js";
 import { pushLineMessage, type LinePushResult } from "../notify/line.js";
 import { createSentryReporter, flushSentry } from "../notify/sentry-reporter.js";
 import { effectiveRequestIntervalMs } from "../core/politeness.js";
-import type { TargetMonth } from "../lottery/format.js";
+import { maskCurrentApplications, type TargetMonth } from "../lottery/format.js";
 import { createSupabaseLotteryStore, type LotteryStore } from "../store/lottery-store.js";
 
 /** DB に書かない店（KOTO_LOTTERY_PRINT のとき）。読み取りは `base` があれば使う。 */
@@ -132,7 +132,8 @@ async function main(): Promise<void> {
 
   const notify = async (texts: readonly string[]): Promise<LinePushResult> => {
     if (!lineConfig) {
-      console.log(texts.join("\n\n──────── 吹き出しの区切り ────────\n\n"));
+      // public なログに出すので、オーナーの申込（いまの申込の行）は伏せる。
+      console.log(texts.map(maskCurrentApplications).join("\n\n──────── 吹き出しの区切り ────────\n\n"));
       return { ok: true, status: 0 };
     }
     return pushLineMessage(lineConfig, texts);

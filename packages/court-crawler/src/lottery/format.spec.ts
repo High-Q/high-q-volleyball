@@ -9,6 +9,7 @@ import {
   formatReminderMessage,
   formatRoundStatusMessage,
   formatUnfinishedMessage,
+  maskCurrentApplications,
   MAX_BUBBLES,
 } from "./format.js";
 import { LINE_TEXT_MAX } from "../notify/line.js";
@@ -436,5 +437,43 @@ describe("formatApplyFailureMessage", () => {
     expect(text).toContain("段階: ログイン");
     expect(text).not.toContain("SECRET-PW");
     expect(text).toContain("https://yoyaku.koto-sports.net/");
+  });
+});
+
+describe("maskCurrentApplications（ログに出すとき）", () => {
+  it("「いまの申込」の行だけを伏せ、件数と置き換えの一言・ほかの段落は残す", () => {
+    const [first] = formatLotteryMessages({
+      target,
+      deadline: "12/31 中",
+      ranked: [c()],
+      recommended: [c()],
+      isHoliday: noHoliday,
+      reply: REPLY,
+      currentApplications: [
+        { monthDay: "04/17(土)", time: "13:00～ 17:00", roomText: "亀戸スポーツセンター大体育室 半面", status: "申込中" },
+      ],
+    });
+    const masked = maskCurrentApplications(first!);
+    expect(masked).toContain("📌 いまの申込（1 件）");
+    expect(masked).not.toContain("4/17(土) 午後 亀戸");
+    expect(masked).toContain("・（ログでは伏せています）");
+    expect(masked).toContain("返信すると、この内容に置き換えます");
+    expect(masked).toContain("1. 4/3(土) 午後 深川");
+  });
+
+  it("申込状況の行（→ 申込済み など）も伏せる", () => {
+    const text = formatRoundStatusMessage({
+      target,
+      status: "approved",
+      candidates: [stored(1, { applyStatus: "applied" })],
+      isHoliday: noHoliday,
+    });
+    const masked = maskCurrentApplications(text);
+    expect(masked).not.toContain("4/3(土)");
+    expect(masked).toContain("（ログでは伏せています）");
+  });
+
+  it("「いまの申込」がない文面はそのまま", () => {
+    expect(maskCurrentApplications("abc\n・x")).toBe("abc\n・x");
   });
 });
