@@ -477,6 +477,21 @@ describe("runLotteryApply: すでにある申込の置き換え", () => {
     expect(ctx.sent[0]!.join("\n")).toContain("取り消していません");
   });
 
+  it("失敗の理由は 1 行目だけを LINE に出す（Playwright の呼び出しログは省く）", async () => {
+    const ctx = setup([cand(1)], {
+      applied: [manualA],
+      driver: {
+        prepareCancel: vi.fn(async () => {
+          throw new Error("locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('link')");
+        }),
+      },
+    });
+    await runLotteryApply(ctx.deps);
+    const text = ctx.sent[0]!.join("\n");
+    expect(text).toContain("locator.click: Timeout 30000ms exceeded.");
+    expect(text).not.toContain("Call log");
+  });
+
   it("Sentry には取り消した枠の中身を入れない", async () => {
     const ctx = setup([cand(1)], {
       applied: [manualA],
