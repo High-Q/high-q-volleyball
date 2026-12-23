@@ -42,6 +42,10 @@ on:
         description: "【一時】診断の手順（; 区切り。例 link:抽選申込;button:検索;dump:状況）"
         required: false
         default: ""
+      diag_pubkey:
+        description: "【一時】診断の出力を暗号化する公開鍵（PEM の base64。空なら平文）"
+        required: false
+        default: ""
 
 # 直列化して多重 crawl を避ける（サイトへの politeness）。前実行は完走させる。
 concurrency:
@@ -119,6 +123,7 @@ jobs:
         if: ${{ github.event.inputs.lottery_apply_diagnose == 'on' }}
         env:
           KOTO_LOTTERY_STEPS: ${{ github.event.inputs.lottery_steps }}
+          KOTO_DIAG_PUBKEY: ${{ github.event.inputs.diag_pubkey }}
         run: pnpm --filter @high-q/court-crawler lottery:diagnose
 
       - name: Write job summary

@@ -27,6 +27,7 @@
  *   jsgrep:正規表現               … ページ内の script の本文から一致した前後 200 字を出す（押さずに動きを読むため）
  *   grid:                        … 抽選申込 → 検索条件 → 検索 まで進める（#398 の openLotteryGrid。読み取りだけ）
  */
+import { constants, createCipheriv, publicEncrypt, randomBytes } from "node:crypto";
 import type { Page } from "playwright";
 import { launchContextPage } from "./browser.js";
 import { requireEnv } from "./env.js";
@@ -88,9 +89,39 @@ function redact(text: string): string {
   return out;
 }
 
+/**
+ * 暗号化して出すための公開鍵（KOTO_DIAG_PUBKEY・PEM）。ある場合は診断の出力を全部ためておき、
+ * 最後に 1 行の暗号文（RSA-OAEP で包んだ AES-256-GCM）だけをログに出す。申込一覧のように
+ * オーナーの申込（日付・施設・申込番号）が出る画面を、public なログに平文で出さないため。
+ * 秘密鍵はオーナーの手元にだけあり、リポジトリにも Secrets にも置かない。
+ */
+const SEAL_KEY = (() => {
+  const raw = process.env.KOTO_DIAG_PUBKEY?.trim() || "";
+  // workflow の入力は 1 行なので base64 で渡す。PEM そのままでも受け付ける。
+  return raw && !raw.startsWith("-----BEGIN") ? Buffer.from(raw, "base64").toString("utf8") : raw;
+})();
+const sealed: string[] = [];
+
+function out(line: string): void {
+  if (SEAL_KEY) sealed.push(line);
+  else console.log(line);
+}
+
+function flushSealed(): void {
+  if (!SEAL_KEY || sealed.length === 0) return;
+  const key = randomBytes(32);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const data = Buffer.concat([cipher.update(sealed.join("\n"), "utf8"), cipher.final()]);
+  const k = publicEncrypt({ key: SEAL_KEY, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
+  const blob = { k: k.toString("base64"), iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") };
+  console.log(`[lottery-diag] sealed: ${Buffer.from(JSON.stringify(blob)).toString("base64")}`);
+  sealed.length = 0;
+}
+
 function log(label: string, value: unknown): void {
   const text = typeof value === "string" ? value : JSON.stringify(value);
-  console.log(`[lottery-diag] ${label}: ${redact(text)}`);
+  out(`[lottery-diag] ${label}: ${redact(text)}`);
 }
 
 /** ブラウザ側で画面の要素を集める（tsconfig に DOM 型が無いので文字列で渡す）。 */
@@ -157,7 +188,7 @@ const COLLECT_SCRIPT = `(() => {
 async function dumpPage(page: Page, label: string): Promise<void> {
   await page.waitForLoadState("networkidle").catch(() => undefined);
   const info = (await page.evaluate(COLLECT_SCRIPT)) as Record<string, unknown>;
-  console.log(`[lottery-diag] ===== ${label} =====`);
+  out(`[lottery-diag] ===== ${label} =====`);
   for (const [k, v] of Object.entries(info)) {
     if (k === "tables") {
       for (const tb of v as unknown[]) log("table", tb);
@@ -174,9 +205,9 @@ async function dumpHtml(page: Page, selector: string): Promise<void> {
   log("html-count", `${selector} → ${n}`);
   for (let i = 0; i < Math.min(n, 3); i++) {
     const html = await loc.nth(i).evaluate((el: any) => String(el.outerHTML));
-    console.log(`[lottery-diag] ----- html ${selector} #${i} begin -----`);
-    console.log(redact(sanitizeHtml(html)));
-    console.log(`[lottery-diag] ----- html ${selector} #${i} end -----`);
+    out(`[lottery-diag] ----- html ${selector} #${i} begin -----`);
+    out(redact(sanitizeHtml(html)));
+    out(`[lottery-diag] ----- html ${selector} #${i} end -----`);
   }
 }
 
@@ -205,9 +236,9 @@ async function runStep(page: Page, step: string): Promise<void> {
   if (kind === "fn") {
     if (!/^[A-Za-z_$][\w$]*$/.test(arg)) throw new Error(`関数名ではない: ${arg}`);
     const src = (await page.evaluate(`String(window[${JSON.stringify(arg)}])`)) as string;
-    console.log(`[lottery-diag] ----- fn ${arg} begin -----`);
-    console.log(redact(src.slice(0, 6000)));
-    console.log(`[lottery-diag] ----- fn ${arg} end -----`);
+    out(`[lottery-diag] ----- fn ${arg} begin -----`);
+    out(redact(src.slice(0, 6000)));
+    out(`[lottery-diag] ----- fn ${arg} end -----`);
     return;
   }
   if (kind === "owner") {
@@ -236,8 +267,8 @@ async function runStep(page: Page, step: string): Promise<void> {
     )) as string[];
     log("jsgrep-count", `${arg} → ${hits.length}`);
     for (const h of hits.slice(0, 8)) {
-      console.log("[lottery-diag] ----- jsgrep hit -----");
-      console.log(redact(h));
+      out("[lottery-diag] ----- jsgrep hit -----");
+      out(redact(h));
     }
     return;
   }
@@ -340,6 +371,7 @@ async function main(): Promise<void> {
     }
   } finally {
     await browser.close();
+    flushSealed();
   }
 }
 
