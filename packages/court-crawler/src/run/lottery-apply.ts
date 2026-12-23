@@ -2,16 +2,17 @@
  * 体育館抽選の申込ジョブのオーケストレーション（#399・施設の画面操作と DB は注入）。
  *
  * LINE の返信でオーナーが承認した候補だけを、抽選に申し込む:
- *   申込の対象を読む → 締切の確認 → ログイン → 申込一覧を読む → 候補ごとに
- *   （申込一覧にあれば申込済み / なければ押さえる → 枠を選んで半面 → 申込内容確認 →
- *   確定 → 申込一覧で確かめる）→ 結果を 1 通にまとめて LINE に送る。
+ *   申込の対象を読む → 締切の確認 → ログイン → 申込一覧を読む →
+ *   置き換え（対象月の有効な申込のうち、承認した枠にないものを取り消す・design 決定 10）→
+ *   終わっていない候補ごとに（申込一覧にあれば申込済み / なければ押さえる → 枠を選んで半面 →
+ *   申込内容確認 → 確定 → 申込一覧で確かめる）→ 結果を 1 通にまとめて LINE に送る。
  *
  * 二重申込を防ぐ手立て（design 決定 5）:
  *   1. DB で「承認済み → 申込中」の条件つき更新で押さえる（押さえられなければ扱わない）
  *   2. 確定の前に申込一覧を見る（前回のジョブが確定のあとで止まっていても、ここで片付く）
  *   3. ジョブは空き枠 crawl・候補通知と同じ concurrency グループで直列に動く（workflow 側）
  *
- * dry-run では申込内容確認まで進んで止め、確定せず、DB も変えない（design 決定 6）。
+ * dry-run では申込内容確認・取消の確認画面まで進んで止め、確定せず、DB も変えない（design 決定 6）。
  * 公開されるログ・Sentry には枠の中身（日付・施設・時間帯）を出さない（design 決定 8）。
  * 枠の中身と、サイトに断られた理由は LINE にだけ送る。
  */
@@ -21,8 +22,9 @@ import {
   formatApplyResultMessage,
   redactSecrets,
   type LotteryApplyResult,
+  type LotteryCancelResult,
 } from "../lottery/format.js";
-import { isActiveApplication } from "../lottery/applied.js";
+import { activeApplicationsIn, isActiveApplication, sameApplication } from "../lottery/applied.js";
 import type { LotteryApplyStage, LotteryCandidate, SlotView, TimeBand } from "../lottery/types.js";
 import type { LinePushResult } from "../notify/line.js";
 import type { LotteryStore, StoredCandidate } from "../store/lottery-store.js";
@@ -43,6 +45,10 @@ export interface LotteryApplyDriver {
   readConfirmation(): Promise<SlotView[]>;
   /** 申込を確定する。 */
   submit(): Promise<void>;
+  /** 申込一覧で、その行の「取消」から取消の確認画面まで進め、確認画面の表を返す。 */
+  prepareCancel(row: SlotView): Promise<SlotView[]>;
+  /** 取消を確定する。 */
+  confirmCancel(): Promise<void>;
 }
 
 export interface LotteryApplyDeps {
@@ -61,7 +67,15 @@ export interface LotteryApplyDeps {
 /** 結果の集計（job summary に出す。枠の中身は持たない）。 */
 export type LotteryApplySummary =
   | { status: "nothing" }
-  | { status: "done"; dryRun: boolean; applied: number; failed: number; unverified: number }
+  | {
+      status: "done";
+      dryRun: boolean;
+      applied: number;
+      failed: number;
+      unverified: number;
+      /** 置き換えで取り消した申込の数。 */
+      cancelled: number;
+    }
   | { status: "failed"; stage: LotteryApplyStage };
 
 /** 申込の締切は、返信の期限（末日 23:30）の 30 分後（末日 24:00）。 */
@@ -159,8 +173,14 @@ export async function runLotteryApply(deps: LotteryApplyDeps): Promise<LotteryAp
     await deps.notify([formatApplyFailureMessage({ stage: "store", reason, secrets: deps.secrets })]);
     return { status: "failed", stage: "store" };
   }
-  if (!targets || targets.candidates.length === 0) return { status: "nothing" };
-  const { round, candidates } = targets;
+  if (!targets) return { status: "nothing" };
+  const { round } = targets;
+  // 申し込むのは終わっていない候補。残すのは承認した枠すべて（申込済み・失敗も含む）。
+  const candidates = targets.candidates.filter(
+    (c) => c.applyStatus === "approved" || c.applyStatus === "applying",
+  );
+  const approvedSet = targets.candidates.filter((c) => c.applyStatus !== "notified");
+  if (candidates.length === 0) return { status: "nothing" };
   const deadline = round.replyDeadlineAt.getTime() + APPLY_DEADLINE_AFTER_REPLY_MS;
   const pastDeadline = () => deps.now().getTime() >= deadline;
 
@@ -171,10 +191,10 @@ export async function runLotteryApply(deps: LotteryApplyDeps): Promise<LotteryAp
       if (!deps.dryRun) await write(deps, () => deps.store.markFailed(c.id, reason));
       results.push({ candidate: c, outcome: { kind: "failed", stage: "confirm", reason } });
     }
-    return finish(deps, round.target, results);
+    return finish(deps, round.target, results, []);
   }
 
-  let applied;
+  let applied: SlotView[];
   try {
     await stage("login", () => deps.driver.login());
     applied = await stage("navigate", () => deps.driver.readAppliedSlots());
@@ -187,10 +207,55 @@ export async function runLotteryApply(deps: LotteryApplyDeps): Promise<LotteryAp
     return { status: "failed", stage: err.stage };
   }
 
+  // 置き換え: 上限 2 件のため、申し込む前に承認にない申込を取り消す。
+  const cancellations: LotteryCancelResult[] = [];
+  const toCancel = activeApplicationsIn(applied, round.target).filter(
+    (v) => !approvedSet.some((c) => sameSlot(c, v)),
+  );
+  for (const row of toCancel) {
+    const res = await cancelOne(deps, row, pastDeadline);
+    cancellations.push(res.result);
+    if (res.list) applied = res.list;
+  }
+
   for (const c of candidates) {
     results.push(await applyOne(deps, c, applied, pastDeadline));
   }
-  return finish(deps, round.target, results);
+  return finish(deps, round.target, results, cancellations);
+}
+
+/** 置き換えで申込 1 件を取り消す。取り消したあとに読んだ申込一覧も返す。 */
+async function cancelOne(
+  deps: LotteryApplyDeps,
+  row: SlotView,
+  pastDeadline: () => boolean,
+): Promise<{ result: LotteryCancelResult; list?: SlotView[] }> {
+  let confirmed = false;
+  try {
+    if (pastDeadline()) throw new StageError("cancel", "抽選の締切（末日 24:00）を過ぎたため取り消しませんでした");
+    const shown = await stage("cancel", () => deps.driver.prepareCancel(row));
+    if (shown.length !== 1 || !sameApplication(row, shown[0]!)) {
+      throw new StageError("cancel", "取消の確認画面に出た申込が、取り消す申込と一致しませんでした");
+    }
+    if (deps.dryRun) return { result: { row, outcome: { kind: "cancel_dry_run" } } };
+    await stage("cancel", () => deps.driver.confirmCancel());
+    confirmed = true;
+    const after = await stage("verify", () => deps.driver.readAppliedSlots());
+    if (after.some((v) => isActiveApplication(v) && sameApplication(row, v))) {
+      reportApplyFailure(deps, "verify", "取消のあと申込一覧に申込が残っている（1 件）");
+      return { result: { row, outcome: { kind: "cancel_unverified" } }, list: after };
+    }
+    return { result: { row, outcome: { kind: "cancelled" } }, list: after };
+  } catch (e) {
+    const err = e instanceof StageError ? e : new StageError("cancel", messageOf(e));
+    if (confirmed) {
+      reportApplyFailure(deps, err.stage, "取消のあとの確認に失敗（1 件）");
+      return { result: { row, outcome: { kind: "cancel_unverified" } } };
+    }
+    reportApplyFailure(deps, err.stage, `取消の失敗（1 件・段階 ${err.stage}）`);
+    const reason = redactSecrets(err.message, deps.secrets);
+    return { result: { row, outcome: { kind: "cancel_failed", stage: err.stage, reason } } };
+  }
 }
 
 async function applyOne(
@@ -256,6 +321,7 @@ async function finish(
   deps: LotteryApplyDeps,
   target: { year: number; month: number },
   results: readonly LotteryApplyResult[],
+  cancellations: readonly LotteryCancelResult[],
 ): Promise<LotteryApplySummary> {
   const count = (kinds: string[]) => results.filter((r) => kinds.includes(r.outcome.kind)).length;
   const summary: LotteryApplySummary = {
@@ -264,10 +330,12 @@ async function finish(
     applied: count(["applied", "already_applied"]),
     failed: count(["failed"]),
     unverified: count(["unverified"]),
+    cancelled: cancellations.filter((c) => c.outcome.kind === "cancelled").length,
   };
   const text = formatApplyResultMessage({
     target,
     results,
+    cancellations,
     dryRun: deps.dryRun,
     isHoliday: deps.isHoliday,
     secrets: deps.secrets,

@@ -160,6 +160,14 @@ export function createKotoLotteryApplyDriver(
       return parseReservationTable(await safeContent(page));
     },
 
+    // 取消は 10.6 で作る。それまでは何も押さずに失敗を返す（置き換えは「取消に失敗」になる）。
+    async prepareCancel() {
+      throw new Error("取消の画面操作はまだありません");
+    },
+    async confirmCancel() {
+      throw new Error("取消の画面操作はまだありません");
+    },
+
     async submit() {
       // ⚠️ 申込を確定する唯一の操作。
       if (!/gml_c_info_conf/.test(page.url())) throw new Error("申込内容確認の画面ではありません");

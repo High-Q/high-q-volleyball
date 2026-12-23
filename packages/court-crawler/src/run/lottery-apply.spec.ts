@@ -59,6 +59,7 @@ function view(c: StoredCandidate, half = true): SlotView {
 function fakeSite(initialApplied: SlotView[] = [], overrides: Partial<LotteryApplyDriver> = {}) {
   const applied = [...initialApplied];
   let selected: StoredCandidate | null = null;
+  let cancelling: SlotView | null = null;
   const driver: LotteryApplyDriver = {
     login: vi.fn(async () => undefined),
     readAppliedSlots: vi.fn(async () => [...applied]),
@@ -69,6 +70,14 @@ function fakeSite(initialApplied: SlotView[] = [], overrides: Partial<LotteryApp
     readConfirmation: vi.fn(async () => (selected ? [view(selected)] : [])),
     submit: vi.fn(async () => {
       if (selected) applied.push(view(selected));
+    }),
+    prepareCancel: vi.fn(async (row: SlotView) => {
+      cancelling = row;
+      return [{ ...row, status: "申込中" }];
+    }),
+    confirmCancel: vi.fn(async () => {
+      const i = applied.findIndex((v) => v === cancelling);
+      if (i >= 0) applied.splice(i, 1);
     }),
     ...overrides,
   };
@@ -84,10 +93,10 @@ function memoryStore(candidates: StoredCandidate[], overrides: Partial<LotterySt
     saveNotifiedList: vi.fn(async () => ({ status: "saved" as const })),
     markReminded: vi.fn(async () => undefined),
     listApplyTargets: vi.fn(async (): Promise<RoundWithCandidates | null> => {
-      const targets = candidates
-        .filter((c) => ["approved", "applying"].includes(status.get(c.id)!))
-        .map((c) => ({ ...c, applyStatus: status.get(c.id)! }));
-      return targets.length > 0 ? { round: ROUND, candidates: targets } : null;
+      const all = candidates.map((c) => ({ ...c, applyStatus: status.get(c.id)! }));
+      return all.some((c) => ["approved", "applying"].includes(c.applyStatus))
+        ? { round: ROUND, candidates: all }
+        : null;
     }),
     claim: vi.fn(async (id: string) => {
       if (status.get(id) !== "approved") return false;
@@ -157,7 +166,7 @@ describe("runLotteryApply", () => {
     const { deps, driver, status, sent, captured } = setup([a, b]);
     const summary = await runLotteryApply(deps);
 
-    expect(summary).toEqual({ status: "done", dryRun: false, applied: 2, failed: 0, unverified: 0 });
+    expect(summary).toEqual({ status: "done", dryRun: false, applied: 2, failed: 0, unverified: 0, cancelled: 0 });
     expect(driver.submit).toHaveBeenCalledTimes(2);
     expect(status.get("c1")).toBe("applied");
     expect(status.get("c3")).toBe("applied");
@@ -271,7 +280,7 @@ describe("runLotteryApply", () => {
     });
     const summary = await runLotteryApply(ctx.deps);
 
-    expect(summary).toEqual({ status: "done", dryRun: false, applied: 1, failed: 1, unverified: 0 });
+    expect(summary).toEqual({ status: "done", dryRun: false, applied: 1, failed: 1, unverified: 0, cancelled: 0 });
     expect(ctx.status.get("c1")).toBe("applied");
     expect(ctx.status.get("c3")).toBe("failed");
     expect(ctx.sent[0]!.join("\n")).toContain("申込の上限を超えています");
@@ -306,7 +315,7 @@ describe("runLotteryApply", () => {
     const { deps, driver, store, status, sent } = setup([cand(1), cand(3)], { deps: { dryRun: true } });
     const summary = await runLotteryApply(deps);
 
-    expect(summary).toEqual({ status: "done", dryRun: true, applied: 0, failed: 0, unverified: 0 });
+    expect(summary).toEqual({ status: "done", dryRun: true, applied: 0, failed: 0, unverified: 0, cancelled: 0 });
     expect(driver.prepare).toHaveBeenCalledTimes(2);
     expect(driver.submit).not.toHaveBeenCalled();
     expect(store.claim).not.toHaveBeenCalled();
@@ -352,5 +361,134 @@ describe("runLotteryApply", () => {
     expect(summary).toEqual({ status: "failed", stage: "notify" });
     expect(status.get("c1")).toBe("applied");
     expect(captured.at(-1)!.context).toMatchObject({ stage: "notify" });
+  });
+});
+
+describe("runLotteryApply: すでにある申込の置き換え", () => {
+  /** オーナーが手で入れた申込（承認にない枠）。 */
+  const manualA = view(cand(8, { slotDate: "2027-04-17", facilityName: "亀戸スポーツセンター" }));
+  const manualB = view(cand(9, { slotDate: "2027-04-29", facilityName: "有明スポーツセンター" }));
+
+  it("承認にない申込を先に取り消してから、承認した枠を申し込む", async () => {
+    const x = cand(1);
+    const y = cand(3, { slotDate: "2027-04-10" });
+    const order: string[] = [];
+    const ctx = setup([x, y], { applied: [manualA, manualB] });
+    const cancel = ctx.driver.confirmCancel;
+    ctx.driver.confirmCancel = vi.fn(async () => {
+      order.push("cancel");
+      await cancel();
+    });
+    const submit = ctx.driver.submit;
+    ctx.driver.submit = vi.fn(async () => {
+      order.push("submit");
+      await submit();
+    });
+    const summary = await runLotteryApply(ctx.deps);
+
+    expect(order).toEqual(["cancel", "cancel", "submit", "submit"]);
+    expect(summary).toEqual({ status: "done", dryRun: false, applied: 2, failed: 0, unverified: 0, cancelled: 2 });
+    expect(ctx.applied).toHaveLength(2);
+    expect(ctx.applied.every((v) => [x, y].some((c) => sameSlot(c, v)))).toBe(true);
+  });
+
+  it("承認した枠と同じ申込は残す（取り消さない）", async () => {
+    const a = cand(1);
+    const x = cand(3, { slotDate: "2027-04-10" });
+    const ctx = setup([a, x], { applied: [view(a), manualB] });
+    await runLotteryApply(ctx.deps);
+
+    expect(ctx.driver.prepareCancel).toHaveBeenCalledTimes(1);
+    expect(ctx.driver.prepareCancel).toHaveBeenCalledWith(manualB);
+    expect(ctx.driver.submit).toHaveBeenCalledTimes(1);
+    expect(ctx.status.get("c1")).toBe("applied");
+    expect(ctx.status.get("c3")).toBe("applied");
+  });
+
+  it("前のジョブで申込済みになった承認の枠は、承認の範囲に入れて取り消さない", async () => {
+    const done = cand(1, { applyStatus: "applied" });
+    const leftover = cand(3, { slotDate: "2027-04-10", applyStatus: "applying" });
+    const ctx = setup([done, leftover], { applied: [view(done)] });
+    await runLotteryApply(ctx.deps);
+
+    expect(ctx.driver.prepareCancel).not.toHaveBeenCalled();
+    expect(ctx.status.get("c3")).toBe("applied");
+  });
+
+  it("承認した候補がすべて申込済みなら、取消も申込もしない", async () => {
+    const ctx = setup([cand(1, { applyStatus: "applied" })], { applied: [manualA] });
+    expect(await runLotteryApply(ctx.deps)).toEqual({ status: "nothing" });
+    expect(ctx.driver.prepareCancel).not.toHaveBeenCalled();
+  });
+
+  it("対象月以外の申込と、取消済みの行には触らない", async () => {
+    const otherMonth = { ...manualA, monthDay: "05/01(土)" };
+    const cancelledRow = { ...manualB, status: "取消済" };
+    const ctx = setup([cand(1)], { applied: [otherMonth, cancelledRow] });
+    await runLotteryApply(ctx.deps);
+    expect(ctx.driver.prepareCancel).not.toHaveBeenCalled();
+  });
+
+  it("取消の確認画面に出た申込が違えば、取り消さずに失敗にする（申込は続ける）", async () => {
+    const ctx = setup([cand(1)], {
+      applied: [manualA],
+      driver: { prepareCancel: vi.fn(async () => [manualB]) },
+    });
+    const summary = await runLotteryApply(ctx.deps);
+
+    expect(ctx.driver.confirmCancel).not.toHaveBeenCalled();
+    expect(ctx.driver.submit).toHaveBeenCalledTimes(1);
+    expect(summary).toMatchObject({ cancelled: 0, applied: 1 });
+    expect(ctx.sent[0]!.join("\n")).toContain("取消");
+  });
+
+  it("取り消したのに申し込めなかったら、そのことを結果に書く", async () => {
+    const ctx = setup([cand(1)], {
+      applied: [manualA],
+      driver: {
+        prepare: vi.fn(async () => {
+          throw new Error("申込の上限を超えています");
+        }),
+      },
+    });
+    const summary = await runLotteryApply(ctx.deps);
+
+    expect(summary).toMatchObject({ cancelled: 1, failed: 1 });
+    expect(ctx.sent[0]!.join("\n")).toContain("取り消したのに申し込めなかった");
+  });
+
+  it("確定したのに申込一覧から消えなければ、確認できずとして知らせる", async () => {
+    const ctx = setup([cand(1)], {
+      applied: [manualA],
+      driver: { confirmCancel: vi.fn(async () => undefined) },
+    });
+    const summary = await runLotteryApply(ctx.deps);
+    expect(summary).toMatchObject({ cancelled: 0 });
+    expect(ctx.sent[0]!.join("\n")).toContain("取消を確認できず");
+  });
+
+  it("dry-run は取消の確認画面まで進んで止め、取り消さない", async () => {
+    const ctx = setup([cand(1)], { applied: [manualA], deps: { dryRun: true } });
+    await runLotteryApply(ctx.deps);
+
+    expect(ctx.driver.prepareCancel).toHaveBeenCalledTimes(1);
+    expect(ctx.driver.confirmCancel).not.toHaveBeenCalled();
+    expect(ctx.applied).toEqual([manualA]);
+    expect(ctx.sent[0]!.join("\n")).toContain("取り消していません");
+  });
+
+  it("Sentry には取り消した枠の中身を入れない", async () => {
+    const ctx = setup([cand(1)], {
+      applied: [manualA],
+      driver: {
+        prepareCancel: vi.fn(async () => {
+          throw new Error("4/17 亀戸 の取消に失敗");
+        }),
+      },
+    });
+    await runLotteryApply(ctx.deps);
+    const cancelReport = ctx.captured.find((f) => f.context?.stage === "cancel")!;
+    expect(cancelReport.message).not.toContain("4/17");
+    expect(cancelReport.message).not.toContain("亀戸");
   });
 });

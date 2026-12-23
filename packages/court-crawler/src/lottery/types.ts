@@ -41,11 +41,13 @@ export type LotteryStage = "login" | "navigate" | "target_month" | "parse" | "st
 /**
  * 申込ジョブ（#399）の失敗した段階。
  * login: ログイン / navigate: 抽選画面・申込一覧への移動 / select: 枠の選択（日付・セル・半面）/
- * confirm: 申込内容確認と確定 / verify: 完了の確認（申込一覧に枠が出たか）/ store: DB / notify: LINE 送信
+ * confirm: 申込内容確認と確定 / verify: 完了の確認（申込一覧に枠が出たか）/
+ * cancel: 置き換えでの申込の取消 / store: DB / notify: LINE 送信
  */
 export type LotteryApplyStage =
   | "login"
   | "navigate"
+  | "cancel"
   | "select"
   | "confirm"
   | "verify"
@@ -78,3 +80,14 @@ export interface SlotView {
   /** 申込状態（申込一覧だけ。例: `申込中`）。 */
   status?: string;
 }
+
+/** 置き換えで取り消す申込 1 件の結果。 */
+export type LotteryCancelOutcome =
+  /** 取り消し、申込一覧から消えた（または取消済みになった）ことを確かめた。 */
+  | { kind: "cancelled" }
+  /** dry-run。取消の確認画面まで進んで止めた。 */
+  | { kind: "cancel_dry_run" }
+  /** 取消を確定したが、申込一覧でまだ有効に見える。 */
+  | { kind: "cancel_unverified" }
+  /** 失敗（段階と、LINE にだけ出す理由）。 */
+  | { kind: "cancel_failed"; stage: LotteryApplyStage; reason: string };

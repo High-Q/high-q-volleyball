@@ -9,10 +9,13 @@ import { findLotteryFacility } from "../adapters/koto-sports/lottery-facilities.
 import { LINE_MESSAGES_MAX, LINE_TEXT_MAX } from "../notify/line.js";
 import { LOTTERY_APPLY_LIMIT } from "./pick.js";
 import type { LotteryApplyStatus, LotteryRoundStatus, StoredCandidate } from "../store/lottery-store.js";
+import { appliedSlotLabel } from "./applied.js";
 import {
   lotteryRatio,
   type LotteryApplyOutcome,
   type LotteryApplyStage,
+  type LotteryCancelOutcome,
+  type SlotView,
   type LotteryCandidate,
   type LotteryStage,
   type TimeBand,
@@ -266,6 +269,7 @@ export function formatRoundStatusMessage(input: {
 const APPLY_STAGE_LABEL: Record<LotteryApplyStage, string> = {
   login: "ログイン",
   navigate: "抽選画面・申込一覧への移動",
+  cancel: "申込の取消",
   select: "枠の選択",
   confirm: "申込内容確認と確定",
   verify: "完了の確認",
@@ -304,10 +308,34 @@ function outcomeLabel(r: LotteryApplyResult, secrets: readonly string[]): string
   }
 }
 
-/** 申込ジョブの結果（候補ごと）を 1 通にまとめる。 */
+/** 置き換えで取り消す申込 1 件の結果（{@link formatApplyResultMessage} の入力）。 */
+export interface LotteryCancelResult {
+  row: SlotView;
+  outcome: LotteryCancelOutcome;
+}
+
+function cancelLabel(r: LotteryCancelResult, secrets: readonly string[]): string {
+  const o = r.outcome;
+  switch (o.kind) {
+    case "cancelled":
+      return "取消済み";
+    case "cancel_dry_run":
+      return "取消の確認画面まで進みました（取り消していません）";
+    case "cancel_unverified":
+      return "取消を確認できず（確定は押しました）";
+    case "cancel_failed": {
+      let reason = redactSecrets(o.reason, secrets);
+      if (reason.length > REASON_MAX) reason = `${reason.slice(0, REASON_MAX)}…`;
+      return `取消に失敗（${APPLY_STAGE_LABEL[o.stage]}）: ${reason}`;
+    }
+  }
+}
+
+/** 申込ジョブの結果（置き換えの取消と、候補ごとの申込）を 1 通にまとめる。 */
 export function formatApplyResultMessage(input: {
   target: TargetMonth;
   results: readonly LotteryApplyResult[];
+  cancellations?: readonly LotteryCancelResult[];
   dryRun: boolean;
   isHoliday: (ymd: string) => boolean;
   secrets?: readonly string[];
@@ -322,6 +350,21 @@ export function formatApplyResultMessage(input: {
     ),
     "",
   ];
+  const cancellations = input.cancellations ?? [];
+  if (cancellations.length > 0) {
+    lines.push(
+      "🗑 承認にない申込の取消（置き換え）",
+      ...cancellations.map((c) => `・${appliedSlotLabel(c.row)} → ${cancelLabel(c, secrets)}`),
+      "",
+    );
+  }
+  const cancelledAny = cancellations.some((c) => c.outcome.kind === "cancelled");
+  const notApplied = input.results.some((r) => r.outcome.kind === "failed" || r.outcome.kind === "unverified");
+  if (cancelledAny && notApplied) {
+    lines.push(
+      "⚠️ 取り消したのに申し込めなかった枠があります。締切までにスポーツネットで申し込み直してください。",
+    );
+  }
   if (input.dryRun) {
     lines.push("※ dry-run のため確定していません。抽選サイトの申込状況は変わっていません。");
   }

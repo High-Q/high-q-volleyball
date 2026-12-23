@@ -58,3 +58,26 @@ export function appliedSlotLabel(v: SlotView): string {
   const place = facility ? facility.shortName : v.roomText.replace(/\s*半面.*$/, "").trim();
   return `${date} ${band} ${place}`;
 }
+
+function compactRoom(roomText: string): string {
+  return roomText.replace(/[\s　]+/g, "");
+}
+
+/** 申込一覧の行と、取消の確認画面の行が同じ申込か（日付・開始時刻・室場名で比べる。状態は見ない）。 */
+export function sameApplication(a: SlotView, b: SlotView): boolean {
+  const da = readMonthDay(a.monthDay);
+  const db = readMonthDay(b.monthDay);
+  const sa = /(\d{1,2}):(\d{2})/.exec(a.time);
+  const sb = /(\d{1,2}):(\d{2})/.exec(b.time);
+  return (
+    !!da &&
+    !!db &&
+    da.month === db.month &&
+    da.day === db.day &&
+    !!sa &&
+    !!sb &&
+    Number(sa[1]) === Number(sb[1]) &&
+    sa[2] === sb[2] &&
+    compactRoom(a.roomText) === compactRoom(b.roomText)
+  );
+}

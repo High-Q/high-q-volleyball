@@ -67,7 +67,8 @@ export interface LotteryStore {
   markReminded(roundId: string, now: Date): Promise<void>;
   /**
    * 申込の対象。承認済みの回のうち、承認済みか申込中のまま残った候補がある最新の回と、
-   * その候補（番号の順）。なければ null。対象月で探さないのは、締切（末日 24:00）の直後に
+   * その回の**全部の**候補（番号の順。置き換えで「承認した枠」を知るため、申込済み・失敗・
+   * 未承認も含む）。なければ null。対象月で探さないのは、締切（末日 24:00）の直後に
    * ジョブが動いても「締切後」と知らせられるようにするため（対象月は日付が変わると次の回に移る）。
    */
   listApplyTargets(): Promise<RoundWithCandidates | null>;
@@ -243,15 +244,10 @@ export function createLotteryStore(client: SupabaseClient): LotteryStore {
         .limit(3);
       fail("申込の対象の回の読み取り", error);
       for (const row of (rounds as RoundRow[] | null) ?? []) {
-        const { data, error: candError } = await client
-          .from(CANDIDATES)
-          .select(CANDIDATE_COLUMNS)
-          .eq("round_id", row.id)
-          .in("apply_status", ["approved", "applying"])
-          .order("list_no", { ascending: true });
-        fail("申込の対象の読み取り", candError);
-        const candidates = ((data as CandidateRow[] | null) ?? []).map(fromCandidateRow);
-        if (candidates.length > 0) return { round: fromRoundRow(row), candidates };
+        const candidates = await readCandidates(row.id);
+        if (candidates.some((c) => c.applyStatus === "approved" || c.applyStatus === "applying")) {
+          return { round: fromRoundRow(row), candidates };
+        }
       }
       return null;
     },

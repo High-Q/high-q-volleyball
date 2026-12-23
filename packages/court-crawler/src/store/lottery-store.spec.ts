@@ -181,21 +181,24 @@ describe("listApplyTargets", () => {
     apply_note: null,
   };
 
-  it("承認済みの回を新しい順に見て、承認済み・申込中の候補がある回を返す", async () => {
+  it("承認済みの回を新しい順に見て、終わっていない候補がある回と、その回の全部の候補を返す", async () => {
     const { client, calls } = fakeClient((c) => {
       if (c.table === "court_lottery_rounds") {
         return { data: [{ ...ROUND_ROW, id: "r2", status: "approved" }, { ...ROUND_ROW, status: "approved" }] };
       }
-      return has(c, "eq", "round_id", "r2") ? { data: [] } : { data: [candRow] };
+      return has(c, "eq", "round_id", "r2")
+        ? { data: [{ ...candRow, id: "x", apply_status: "applied" }] }
+        : { data: [{ ...candRow, id: "c1", list_no: 1, apply_status: "applied" }, candRow] };
     });
     const res = await createLotteryStore(client).listApplyTargets();
 
     expect(res?.round.id).toBe("r1");
-    expect(res?.candidates.map((c) => c.listNo)).toEqual([2]);
+    expect(res?.candidates.map((c) => [c.listNo, c.applyStatus])).toEqual([
+      [1, "applied"],
+      [2, "approved"],
+    ]);
     const rounds = calls.find((c) => c.table === "court_lottery_rounds")!;
     expect(has(rounds, "eq", "status", "approved")).toBe(true);
-    const cands = calls.find((c) => c.table === "court_lottery_candidates")!;
-    expect(has(cands, "in", "apply_status", ["approved", "applying"])).toBe(true);
   });
 
   it("対象がなければ null", async () => {
