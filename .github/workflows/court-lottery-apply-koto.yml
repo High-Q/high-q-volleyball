@@ -1,0 +1,89 @@
+name: court lottery apply (江東区スポーツネット 体育館抽選への申込)
+
+# LINE の返信でオーナーが承認した抽選の候補だけを申し込む（#399）。
+# 起動するのは LINE 返信の窓口（Supabase Edge Function koto-lottery-line-webhook）の
+# workflow_dispatch。手動実行は dry-run での確認用（承認済みの候補がなければ何もしない）。
+# 申し込む候補は DB の「承認済みで未申込」だけを読み、入力では受け取らない。
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "起動の理由 (例: LINE の返信で承認 / 動作確認)"
+        required: false
+        default: "manual dispatch"
+      dry_run:
+        description: "申込内容確認まで進んで止める（確定しない・DB を変えない）"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+# 空き枠 crawl・候補通知と同じグループで直列化する（同じアカウントで同時にログインしない・
+# 二重申込を防ぐ手立ての 1 つ）。待っているジョブは 1 つまでで、新しいジョブに置き換えられる
+# ことがある。そのときはオーナーが何か返信すれば起動し直せる（design 決定 4）。
+concurrency:
+  group: court-crawler-koto
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    name: 承認された抽選の候補に申し込む
+    # #390: ubuntu-latest (= 26.04) は Playwright の Chromium 未対応で install が失敗する。
+    # Playwright が Ubuntu 26.04 に対応したら ubuntu-latest に戻す。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # 秘密は GitHub Secrets 由来。コード・ログ・LINE 本文には出さない。
+      # この repo は public。ログには件数と成否だけを出し、申し込んだ枠は LINE にだけ送る。
+      KOTO_USER_ID: ${{ secrets.KOTO_USER_ID }}
+      KOTO_PASSWORD: ${{ secrets.KOTO_PASSWORD }}
+      KOTO_LINE_CHANNEL_TOKEN: ${{ secrets.KOTO_LINE_CHANNEL_TOKEN }}
+      KOTO_LINE_TO_USER_ID: ${{ secrets.KOTO_LINE_TO_USER_ID }}
+      KOTO_SUPABASE_URL: ${{ secrets.KOTO_SUPABASE_URL }}
+      KOTO_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.KOTO_SUPABASE_SERVICE_ROLE_KEY }}
+      KOTO_SENTRY_DSN: ${{ secrets.KOTO_SENTRY_DSN }}
+      KOTO_LOTTERY_APPLY_DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Enable corepack (use packageManager from root package.json)
+        run: corepack enable
+
+      - name: Resolve pnpm store path
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Restore pnpm store cache
+        uses: actions/cache@v5
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+
+      - name: Install dependencies (offline if cache hit)
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Install Playwright Chromium (+ OS deps)
+        run: pnpm --filter @high-q/court-crawler exec playwright install --with-deps chromium
+
+      - name: Run koto lottery apply
+        run: pnpm --filter @high-q/court-crawler lottery-apply:koto
