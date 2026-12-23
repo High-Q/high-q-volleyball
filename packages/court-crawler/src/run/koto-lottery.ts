@@ -21,6 +21,8 @@ import {
   currentLotteryMonth,
   login,
   openLotteryGrid,
+  readLotteryAppliedSlots,
+  viaLotteryMenu,
   type KotoCredentials,
 } from "../adapters/koto-sports/index.js";
 import { isJapaneseHoliday } from "../adapters/koto-sports/holidays.js";
@@ -56,9 +58,12 @@ function createKotoLotteryDriver(page: Page, cred: KotoCredentials): LotteryDriv
   let target: TargetMonth | null = null;
   return {
     login: () => login(page, cred),
+    readAppliedSlots: () =>
+      readLotteryAppliedSlots(page, { stepDelayMs: effectiveRequestIntervalMs() }),
     openLottery: async (t) => {
       target = t;
-      await openLotteryGrid(page);
+      // 申込一覧（いまの申込）を読んだあとにメニューから移るので、離脱の確認ダイアログに備える。
+      await viaLotteryMenu(page, () => openLotteryGrid(page));
     },
     currentTargetMonth: () => currentLotteryMonth(page),
     readCells: async () => {

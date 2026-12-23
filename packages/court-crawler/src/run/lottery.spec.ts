@@ -90,6 +90,7 @@ function driver(overrides: Partial<LotteryDriver> = {}): LotteryDriver {
       cell(),
       cell({ slotDate: "2027-04-04", timeBand: "morning" }),
     ]),
+    readAppliedSlots: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -315,6 +316,41 @@ describe("runLottery", () => {
 
     expect(summary).toMatchObject({ status: "notified", stored: false });
     expect(sent[0]!.join("\n")).toContain("返信での申込が使えません");
+  });
+});
+
+describe("runLottery: いまの申込", () => {
+  it("対象月の有効な申込だけを「いまの申込」として載せる", async () => {
+    const { deps, sent } = setup({
+      now: EVE,
+      driver: driver({
+        readAppliedSlots: vi.fn(async () => [
+          { monthDay: "04/17(土)", time: "13:00～ 17:00", roomText: "亀戸スポーツセンター大体育室 半面", status: "申込中" },
+          { monthDay: "05/01(土)", time: "13:00～ 17:00", roomText: "亀戸スポーツセンター大体育室 半面", status: "申込中" },
+          { monthDay: "04/24(土)", time: "13:00～ 17:00", roomText: "有明スポーツセンター大体育室 半面", status: "取消済" },
+        ]),
+      }),
+    });
+    await runLottery(deps);
+    const text = sent[0]!.join("\n");
+    expect(text).toContain("📌 いまの申込（1 件）");
+    expect(text).toContain("・4/17(土) 午後 亀戸");
+    expect(text).not.toContain("5/1(土)");
+  });
+
+  it("申込一覧を読めなくても一覧は送り、読めなかったことを書く（失敗にしない）", async () => {
+    const { deps, sent, captured } = setup({
+      now: EVE,
+      driver: driver({
+        readAppliedSlots: vi.fn(async () => {
+          throw new Error("menu");
+        }),
+      }),
+    });
+    const summary = await runLottery(deps);
+    expect(summary).toMatchObject({ status: "notified" });
+    expect(sent[0]!.join("\n")).toContain("いまの申込を読めませんでした");
+    expect(captured).toEqual([]);
   });
 });
 

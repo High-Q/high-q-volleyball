@@ -171,6 +171,36 @@ describe("formatLotteryMessages", () => {
   });
 });
 
+describe("formatLotteryMessages: いまの申込", () => {
+  const ranked = [c()];
+  const base = { target, deadline: "12/31 中", ranked, recommended: ranked, isHoliday: noHoliday, reply: REPLY };
+  const row = {
+    monthDay: "04/17(土)",
+    time: "13:00～ 17:00",
+    roomText: "亀戸スポーツセンター大体育室 半面（最小：半面）",
+    status: "申込中",
+  };
+
+  it("いまの申込を載せ、返信すると置き換わることを書く", () => {
+    const [first] = formatLotteryMessages({ ...base, currentApplications: [row, { ...row, monthDay: "04/29(木)" }] });
+    expect(first).toContain("📌 いまの申込（2 件）");
+    expect(first).toContain("・4/17(土) 午後 亀戸");
+    expect(first).toContain("・4/29(木) 午後 亀戸");
+    expect(first).toContain("返信すると、この内容に置き換えます");
+  });
+
+  it("申込がなければ「なし」と書く", () => {
+    const [first] = formatLotteryMessages({ ...base, currentApplications: [] });
+    expect(first).toContain("📌 いまの申込: なし");
+    expect(first).not.toContain("置き換えます");
+  });
+
+  it("読めなかったときは、そのことを書く", () => {
+    const [first] = formatLotteryMessages({ ...base, currentApplications: null });
+    expect(first).toContain("いまの申込を読めませんでした");
+  });
+});
+
 describe("formatNoCandidatesMessage", () => {
   it("対象月と、読み取れた枠の数を書く", () => {
     const text = formatNoCandidatesMessage({ target, deadline: "12/31 中", scannedCells: 42 });

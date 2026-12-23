@@ -118,6 +118,26 @@ export interface LotteryMessageInput {
    * 一覧を送り直すとき。null は候補の保存に失敗して、返信で申し込めないとき。
    */
   reply: { deadline: string; resent: boolean } | null;
+  /**
+   * 対象月のいまの申込（有効なものだけ）。null は申込一覧を読めなかったとき。
+   * 省略すると「いまの申込」の段落を出さない。
+   */
+  currentApplications?: readonly SlotView[] | null;
+}
+
+function currentApplicationsLines(
+  current: readonly SlotView[] | null | undefined,
+  replyAvailable: boolean,
+): string[] {
+  if (current === undefined) return [];
+  if (current === null) return ["📌 いまの申込を読めませんでした（スポーツネットの申込一覧で確かめてください）", ""];
+  if (current.length === 0) return ["📌 いまの申込: なし", ""];
+  return [
+    `📌 いまの申込（${current.length} 件）`,
+    ...current.map((v) => `・${appliedSlotLabel(v)}`),
+    ...(replyAvailable ? ["返信すると、この内容に置き換えます（承認にない申込は取り消します）。"] : []),
+    "",
+  ];
 }
 
 /**
@@ -137,6 +157,7 @@ export function formatLotteryMessages(input: LotteryMessageInput): string[] {
     `⭐ おすすめ（申込は ${LOTTERY_APPLY_LIMIT} 件まで）`,
     ...recommended.map((c) => formatCandidateLine(c, numberOf(c), isHoliday)),
     "",
+    ...currentApplicationsLines(input.currentApplications, !!input.reply),
     ...(input.reply
       ? howToReply(input.reply.deadline)
       : ["⚠️ 今回は返信での申込が使えません（記録に失敗しました）。スポーツネットで申し込んでください。", KOTO_BASE_URL]),

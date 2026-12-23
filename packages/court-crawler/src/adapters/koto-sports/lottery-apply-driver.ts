@@ -20,6 +20,7 @@ import { openLotteryGrid } from "./lottery-driver.js";
 import { parseReiwaDate } from "./parse.js";
 import { findLotteryCell, parseReservationTable } from "./lottery-apply-parse.js";
 import type { LotteryApplyDriver } from "../../run/lottery-apply.js";
+import type { SlotView } from "../../lottery/types.js";
 
 /** 確定の確認ダイアログの文言（onConfirm の window.confirm）。 */
 export const LOTTERY_CONFIRM_DIALOG = "抽選申込を確定してもよろしいですか？";
@@ -42,6 +43,52 @@ function step(msg: string): void {
   console.log(`[court-lottery-apply] step: ${msg}`);
 }
 
+/** 確認ダイアログの文言のうち、メニュー移動のときでも決して受け入れないもの。 */
+const NEVER_ACCEPT_DIALOG = /確定|取消|取り消|ログアウト/;
+
+async function waitForLotteryPage(page: Page, path: RegExp, label: string, timeoutMs: number): Promise<void> {
+  try {
+    await page.waitForURL(path, { timeout: timeoutMs });
+  } catch {
+    throw new Error(`「${label}」の画面に進めませんでした`);
+  }
+  await page.waitForLoadState("domcontentloaded").catch(() => undefined);
+}
+
+/**
+ * メニューのリンクで別の画面へ移る。申込の途中の画面からだと「画面を離れる」確認ダイアログが
+ * 出る（spike で確認）ので、そのときだけ受け入れる。申込・取消の確定やログアウトに当たる文言の
+ * ダイアログは断る。文言はサイトの決まり文句なので記録のためにログへ出す。
+ */
+export async function viaLotteryMenu<T>(page: Page, fn: () => Promise<T>): Promise<T> {
+  const onDialog = (d: Dialog) => {
+    const message = d.message().trim();
+    const leave = message !== LOTTERY_CONFIRM_DIALOG && !NEVER_ACCEPT_DIALOG.test(message);
+    step(`メニュー移動のダイアログ（${leave ? "受け入れ" : "拒否"}）: ${message.slice(0, 60)}`);
+    void (leave ? d.accept() : d.dismiss());
+  };
+  page.on("dialog", onDialog);
+  try {
+    return await fn();
+  } finally {
+    page.off("dialog", onDialog);
+  }
+}
+
+/** メニューから抽選の申込一覧（抽選申込内容一覧）を開いて読む。候補通知と申込ジョブで使う。 */
+export async function readLotteryAppliedSlots(
+  page: Page,
+  opts: Pick<LotteryApplyDriverOptions, "stepDelayMs" | "navTimeoutMs"> = {},
+): Promise<SlotView[]> {
+  step("申込一覧");
+  await viaLotteryMenu(page, async () => {
+    await page.getByRole("link", { name: "抽選申込内容の確認と削除", exact: true }).first().click();
+    await waitForLotteryPage(page, /gml_s_c_list/, "抽選申込内容一覧", opts.navTimeoutMs ?? 20000);
+  });
+  await page.waitForTimeout(opts.stepDelayMs ?? 1000);
+  return parseReservationTable(await safeContent(page));
+}
+
 export function createKotoLotteryApplyDriver(
   page: Page,
   cred: KotoCredentials,
@@ -52,34 +99,8 @@ export function createKotoLotteryApplyDriver(
   const maxDays = opts.maxDays ?? 20;
   const pause = () => page.waitForTimeout(stepDelayMs);
 
-  async function waitForPage(path: RegExp, label: string): Promise<void> {
-    try {
-      await page.waitForURL(path, { timeout: navTimeoutMs });
-    } catch {
-      throw new Error(`「${label}」の画面に進めませんでした`);
-    }
-    await page.waitForLoadState("domcontentloaded").catch(() => undefined);
-  }
-
-  /**
-   * メニューのリンクで別の画面へ移る。申込の途中の画面からだと「画面を離れる」確認ダイアログが
-   * 出る（spike で確認）ので、そのときだけ受け入れる。確定・ログアウトに当たる文言のダイアログは
-   * 断る。文言はサイトの決まり文句なので記録のためにログへ出す。
-   */
-  async function viaMenu<T>(fn: () => Promise<T>): Promise<T> {
-    const onDialog = (d: Dialog) => {
-      const message = d.message().trim();
-      const leave = message !== LOTTERY_CONFIRM_DIALOG && !/確定|ログアウト/.test(message);
-      step(`メニュー移動のダイアログ（${leave ? "受け入れ" : "拒否"}）: ${message.slice(0, 60)}`);
-      void (leave ? d.accept() : d.dismiss());
-    };
-    page.on("dialog", onDialog);
-    try {
-      return await fn();
-    } finally {
-      page.off("dialog", onDialog);
-    }
-  }
+  const waitForPage = (path: RegExp, label: string) => waitForLotteryPage(page, path, label, navTimeoutMs);
+  const viaMenu = <T>(fn: () => Promise<T>) => viaLotteryMenu(page, fn);
 
   /** 画像ボタン「次へ」（日送りのリンク「次へ」とは別物）。 */
   async function clickNextButton(): Promise<void> {
@@ -100,15 +121,7 @@ export function createKotoLotteryApplyDriver(
   return {
     login: () => login(page, cred),
 
-    async readAppliedSlots() {
-      step("申込一覧");
-      await viaMenu(async () => {
-        await page.getByRole("link", { name: "抽選申込内容の確認と削除", exact: true }).first().click();
-        await waitForPage(/gml_s_c_list/, "抽選申込内容一覧");
-      });
-      await pause();
-      return parseReservationTable(await safeContent(page));
-    },
+    readAppliedSlots: () => readLotteryAppliedSlots(page, { stepDelayMs, navTimeoutMs }),
 
     async prepare(c) {
       step("抽選申込状況");

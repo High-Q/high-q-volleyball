@@ -31,7 +31,8 @@ import {
   type TargetMonth,
 } from "../lottery/format.js";
 import type { LotteryStore, RoundWithCandidates } from "../store/lottery-store.js";
-import type { LotteryStage } from "../lottery/types.js";
+import type { LotteryStage, SlotView } from "../lottery/types.js";
+import { activeApplicationsIn } from "../lottery/applied.js";
 import type { LinePushResult } from "../notify/line.js";
 
 /** 抽選画面の操作（施設アダプタが実装する）。読み取りだけで、申込は行わない。 */
@@ -44,6 +45,8 @@ export interface LotteryDriver {
   currentTargetMonth(): Promise<TargetMonth | null>;
   /** 枠の表を読み取る。 */
   readCells(): Promise<LotteryCell[]>;
+  /** 抽選の申込一覧を読む（通知の「いまの申込」用。抽選画面へ移る前に呼ぶ）。 */
+  readAppliedSlots(): Promise<SlotView[]>;
 }
 
 export interface LotteryDeps {
@@ -222,6 +225,13 @@ async function notifyCandidates(deps: LotteryDeps): Promise<LotterySummary> {
   let summary: LotterySummary;
   try {
     await stage("login", () => deps.driver.login());
+    // いまの申込（読めなくても通知は止めない。メニューから移るので抽選画面へ入る前に読む）。
+    let currentApplications: SlotView[] | null;
+    try {
+      currentApplications = activeApplicationsIn(await deps.driver.readAppliedSlots(), target);
+    } catch {
+      currentApplications = null;
+    }
     await stage("navigate", () => deps.driver.openLottery(target));
     const shown = await stage("target_month", () => deps.driver.currentTargetMonth());
     if (!shown || shown.year !== target.year || shown.month !== target.month) {
@@ -280,6 +290,7 @@ async function notifyCandidates(deps: LotteryDeps): Promise<LotterySummary> {
         reply: stored
           ? { deadline: replyDeadlineLabel(deps.now), resent: !!current?.round.listSentAt }
           : null,
+        currentApplications,
       });
       summary = { status: "notified", scannedCells: cells.length, candidates: ranked.length, stored };
     }
