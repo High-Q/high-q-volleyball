@@ -16,7 +16,6 @@
     "crawl:koto": "tsx src/run/koto.ts",
     "lottery:koto": "tsx src/run/koto-lottery.ts",
     "lottery-apply:koto": "tsx src/run/koto-lottery-apply.ts",
-    "lottery:diagnose": "tsx src/run/koto-lottery-diagnose.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",

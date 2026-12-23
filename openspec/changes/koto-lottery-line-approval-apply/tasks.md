@@ -60,6 +60,6 @@
 
 ## 9. 確認と PR
 
-- [ ] 9.1 `pnpm --filter @high-q/court-crawler test`・`pnpm --filter @high-q/edge-functions test`・typecheck・ルートの lint が緑
-- [ ] 9.2 2.1 の診断モードを消す。`court-crawler-koto.yml` が元どおりであることを diff で確かめる
+- [x] 9.1 `pnpm --filter @high-q/court-crawler test`・`pnpm --filter @high-q/edge-functions test`・typecheck・ルートの lint が緑
+- [x] 9.2 2.1 の診断モードを消す。`court-crawler-koto.yml` が元どおりであることを diff で確かめる
 - [ ] 9.3 翔太郎くんに確認手順を案内して OK をもらってから PR を作る。Test Plan は 2 段に分ける: マージ前（CI 緑・8.3 の結果・spike の結果）／マージ後（① prd の migration の承認 ② 候補通知を手動実行して DB に回と候補が入ることを確かめる ③ dry-run の設定のまま「OK」を返信し、申込ジョブが確認画面まで進んで結果が届くことを確かめる ④ `KOTO_LOTTERY_APPLY_DRY_RUN` を外す ⑤ 本番の申込期間に返信 → 申込 → 結果の通知を 1 回通し、スポーツネットの申込一覧で確かめる）

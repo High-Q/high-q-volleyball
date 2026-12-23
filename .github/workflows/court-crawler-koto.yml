@@ -29,23 +29,6 @@ on:
         options:
           - "false"
           - "true"
-      # 【一時的な足場・#399 tasks 2.1】抽選の申込画面の spike 用。PR 前に消す（tasks 9.2）。
-      lottery_apply_diagnose:
-        description: "【一時】抽選の申込画面の診断（off=通常の空き枠 crawl / on=診断。確定は押さない）"
-        required: false
-        default: "off"
-        type: choice
-        options:
-          - "off"
-          - "on"
-      lottery_steps:
-        description: "【一時】診断の手順（; 区切り。例 link:抽選申込;button:検索;dump:状況）"
-        required: false
-        default: ""
-      diag_pubkey:
-        description: "【一時】診断の出力を暗号化する公開鍵（PEM の base64。空なら平文）"
-        required: false
-        default: ""
 
 # 直列化して多重 crawl を避ける（サイトへの politeness）。前実行は完走させる。
 concurrency:
@@ -115,16 +98,7 @@ jobs:
         run: pnpm --filter @high-q/court-crawler exec playwright install --with-deps chromium
 
       - name: Run koto crawl
-        if: ${{ github.event.inputs.lottery_apply_diagnose != 'on' }}
         run: pnpm --filter @high-q/court-crawler crawl:koto
-
-      # 【一時的な足場・#399 tasks 2.1】抽選の申込画面の spike。PR 前に消す（tasks 9.2）。
-      - name: "[temp] lottery apply diagnose"
-        if: ${{ github.event.inputs.lottery_apply_diagnose == 'on' }}
-        env:
-          KOTO_LOTTERY_STEPS: ${{ github.event.inputs.lottery_steps }}
-          KOTO_DIAG_PUBKEY: ${{ github.event.inputs.diag_pubkey }}
-        run: pnpm --filter @high-q/court-crawler lottery:diagnose
 
       - name: Write job summary
         if: always()
