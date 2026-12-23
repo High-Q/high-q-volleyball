@@ -22,6 +22,7 @@ import {
   redactSecrets,
   type LotteryApplyResult,
 } from "../lottery/format.js";
+import { isActiveApplication } from "../lottery/applied.js";
 import type { LotteryApplyStage, LotteryCandidate, SlotView, TimeBand } from "../lottery/types.js";
 import type { LinePushResult } from "../notify/line.js";
 import type { LotteryStore, StoredCandidate } from "../store/lottery-store.js";
@@ -99,11 +100,6 @@ export function sameSlot(
   const room = compact(v.roomText);
   if (!room.includes(compact(c.facilityName)) || !room.includes(compact(c.roomName))) return false;
   return !opts.requireHalf || room.includes("半面");
-}
-
-/** 申込一覧の行が、いま有効な申込か（取消済みとして残っている行は除く）。 */
-function isActiveApplication(v: SlotView): boolean {
-  return !v.status || !/取消|取り消/.test(v.status);
 }
 
 /** 申込一覧に、候補と同じ枠の有効な申込があるか。 */
