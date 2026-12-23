@@ -193,6 +193,14 @@ describe("runLotteryApply", () => {
     expect(sent[0]!.join("\n")).toContain("申込一覧にありました");
   });
 
+  it("申込一覧に取消済みとして残っている枠は、申込済みと見なさずに申し込む", async () => {
+    const a = cand(1);
+    const { deps, driver, status } = setup([a], { applied: [{ ...view(a), status: "取消済" }] });
+    await runLotteryApply(deps);
+    expect(driver.submit).toHaveBeenCalledTimes(1);
+    expect(status.get("c1")).toBe("applied");
+  });
+
   it("オーナーが先に手で申し込んでいた枠も、確定せずに申込済みにする", async () => {
     const a = cand(1);
     const { deps, driver, status } = setup([a], { applied: [view(a)] });

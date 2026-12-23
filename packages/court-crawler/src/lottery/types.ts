@@ -75,4 +75,6 @@ export interface SlotView {
   time: string;
   /** 室場名（`深川スポーツセンター大体育室 半面（最小：半面）`）。 */
   roomText: string;
+  /** 申込状態（申込一覧だけ。例: `申込中`）。 */
+  status?: string;
 }

@@ -3,8 +3,9 @@
  * （gml_s_c_list）の表の読み取り（#399）。
  *
  * どちらも `table.reservation` で、見出しに「日付」「時間」「室場名」の列がある（2026-12-22 の
- * spike で確認）。列の位置は見出しの名前で決め、行は画面の表記のまま返す（照合は
- * run/lottery-apply.ts の sameSlot）。申込一覧の行の形は申込が入ってから確かめる（tasks 7.1）。
+ * spike で確認）。申込一覧には「申込状態」の列もある（2026-12-23 に申込 2 件の画面で確認。
+ * 行の間に tr の外の隠し項目があるが、行は tbody の tr だけを読む）。列の位置は見出しの名前で
+ * 決め、行は画面の表記のまま返す（照合は run/lottery-apply.ts の sameSlot）。
  */
 import { parse, type HTMLElement } from "node-html-parser";
 import { BAND_BY_START, columnOf, splitRowHeader, startTime } from "./lottery-parse.js";
@@ -36,6 +37,7 @@ export function parseReservationTable(html: string): SlotView[] {
     const dateCol = cols.get("日付");
     const timeCol = cols.get("時間");
     const roomCol = cols.get("室場名");
+    const statusCol = cols.get("申込状態");
     if (dateCol === undefined || timeCol === undefined || roomCol === undefined) continue;
     for (const tr of table.querySelectorAll("tbody tr")) {
       const tds = tr.querySelectorAll("td");
@@ -43,7 +45,9 @@ export function parseReservationTable(html: string): SlotView[] {
       const time = tds[timeCol];
       const room = tds[roomCol];
       if (!date || !time || !room) continue;
-      const view = { monthDay: cellText(date), time: cellText(time), roomText: cellText(room) };
+      const view: SlotView = { monthDay: cellText(date), time: cellText(time), roomText: cellText(room) };
+      const status = statusCol === undefined ? undefined : tds[statusCol];
+      if (status) view.status = cellText(status);
       if (view.monthDay && view.time && view.roomText) rows.push(view);
     }
   }

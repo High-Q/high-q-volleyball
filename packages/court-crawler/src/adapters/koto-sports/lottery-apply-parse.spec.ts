@@ -40,6 +40,35 @@ describe("parseReservationTable（申込一覧）", () => {
   it("申込が 0 件の一覧は 0 行", () => {
     expect(parseReservationTable(fixture("lottery-applied-list-empty.html"))).toEqual([]);
   });
+
+  it("申込の行を、日付・時間・室場名・申込状態で読む（行の間の隠し項目は無視）", () => {
+    expect(parseReservationTable(fixture("lottery-applied-list.html"))).toEqual([
+      {
+        monthDay: "04/10(土)",
+        time: "13:00～ 17:00",
+        roomText: "スポーツ会館大体育室 半面（最小：半面）",
+        status: "申込中",
+      },
+      {
+        monthDay: "04/24(土)",
+        time: "18:00～ 21:30",
+        roomText: "深川北スポーツセンター大体育室 半面（最小：半面）",
+        status: "申込中",
+      },
+    ]);
+  });
+
+  it("読んだ行は、申し込んだ枠と照合できる", () => {
+    const rows = parseReservationTable(fixture("lottery-applied-list.html"));
+    const applied = {
+      facilityName: "深川北スポーツセンター",
+      roomName: "大体育室",
+      slotDate: "2027-04-24",
+      timeBand: "night" as const,
+    };
+    expect(rows.some((r) => sameSlot(applied, r))).toBe(true);
+    expect(rows.some((r) => sameSlot({ ...applied, timeBand: "afternoon" }, r))).toBe(false);
+  });
 });
 
 describe("parseReservationTable（形の違う HTML）", () => {

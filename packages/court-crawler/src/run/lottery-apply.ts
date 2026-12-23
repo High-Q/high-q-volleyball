@@ -101,6 +101,16 @@ export function sameSlot(
   return !opts.requireHalf || room.includes("半面");
 }
 
+/** 申込一覧の行が、いま有効な申込か（取消済みとして残っている行は除く）。 */
+function isActiveApplication(v: SlotView): boolean {
+  return !v.status || !/取消|取り消/.test(v.status);
+}
+
+/** 申込一覧に、候補と同じ枠の有効な申込があるか。 */
+function appliedIn(c: LotteryCandidate, list: readonly SlotView[]): boolean {
+  return list.some((v) => isActiveApplication(v) && sameSlot(c, v));
+}
+
 class StageError extends Error {
   constructor(
     readonly stage: LotteryApplyStage,
@@ -193,7 +203,7 @@ async function applyOne(
   appliedBefore: readonly SlotView[],
   pastDeadline: () => boolean,
 ): Promise<LotteryApplyResult> {
-  if (appliedBefore.some((v) => sameSlot(c, v))) {
+  if (appliedIn(c, appliedBefore)) {
     if (!deps.dryRun) await write(deps, () => deps.store.markApplied(c.id, deps.now()));
     return { candidate: c, outcome: { kind: "already_applied" } };
   }
@@ -226,7 +236,7 @@ async function applyOne(
     await stage("confirm", () => deps.driver.submit());
     submitted = true;
     const after = await stage("verify", () => deps.driver.readAppliedSlots());
-    if (!after.some((v) => sameSlot(c, v))) {
+    if (!appliedIn(c, after)) {
       reportApplyFailure(deps, "verify", "確定のあと申込一覧に枠が見つからない（1 件）");
       return { candidate: c, outcome: { kind: "unverified" }, counts };
     }

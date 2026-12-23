@@ -1,0 +1,50 @@
+<!-- 江東区スポーツネット「抽選申込内容一覧」(gml_s_c_list) の実画面（申込 2 件）から、見出しと表を抜き出したもの（#399 spike・2026-12-23）。
+     表の構造は実画面のまま。オーナーの実際の申込が分からないよう、日付・施設・時間・申込番号・内部番号は別の値に置き換えた。
+     診断は暗号化して取得した（public なログに平文を出していない）。取消ボタンは押していない。 -->
+<html><body>
+<h2><span>抽選申込内容一覧</span></h2>
+<table class="reservation">
+<thead>
+<tr>
+    <th>日付</th>
+    <th>時間</th>
+    <th>室場名</th>
+    <th>申込番号
+    <br>種目</th>
+    <th>
+    申込状態</th>
+    <th class="last">&nbsp;</th>
+</tr>
+</thead>
+<tbody>
+<tr style="">
+    <td>04/10(土)</td>
+    <td>13:00～<br>&nbsp;&nbsp;17:00</td>
+    <td class="text">スポーツ会館大体育室
+      <br>半面（最小：半面）</td>
+    <td>1-01-202704-91<br>バレーボール</td>
+	<td>
+    申込中</td>
+	<td><input type="button" style="width:39px" value="取消" onclick="OnCancel(this,'1','/koto_v2/reserve/gml_s_c_cancel_conf?u_genzai_idx=1&amp;csgrp=1&amp;ymd=20270410&amp;setno=2&amp;g_taisyono=10120270491')"></td>
+</tr>
+<input type="hidden" id="csgrp_1" name="csgrp_1" value="1">
+<input type="hidden" id="ymd_1" name="ymd_1" value="20270410">
+<input type="hidden" id="setno_1" name="setno_1" value="2">
+<tr style="">
+    <td>04/24(土)</td>
+    <td>18:00～<br>&nbsp;&nbsp;21:30</td>
+    <td class="text">深川北スポーツセンター大体育室
+      <br>半面（最小：半面）</td>
+    <td>1-01-202704-92<br>バレーボール</td>
+	<td>
+    申込中</td>
+	<td><input type="button" style="width:39px" value="取消" onclick="OnCancel(this,'2','/koto_v2/reserve/gml_s_c_cancel_conf?u_genzai_idx=1&amp;csgrp=1&amp;ymd=20270424&amp;setno=1&amp;g_taisyono=10120270492')"></td>
+</tr>
+<input type="hidden" id="csgrp_2" name="csgrp_2" value="1">
+<input type="hidden" id="ymd_2" name="ymd_2" value="20270424">
+<input type="hidden" id="setno_2" name="setno_2" value="1">
+<form name="nmjzsl" method="post"></form>
+<input type="hidden" name="g_sessionid" value="***">
+</tbody>
+</table>
+</body></html>
