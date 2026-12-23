@@ -1,0 +1,30 @@
+<!-- 江東区スポーツネット「抽選申込取消内容の確認」(gml_s_c_cancel_conf) の実画面から、見出しと表・取消の確定ボタンを抜き出したもの（#399 spike・2026-12-23）。
+     表の構造は実画面のまま。オーナーの実際の申込が分からないよう、日付・施設・申込番号は別の値に置き換えた。
+     診断は暗号化して取得した。取消の確定ボタンは title・onclick を実画面から写し、囲みの p は補った（押していない）。 -->
+<html><body>
+<h2><span>抽選申込取消内容の確認</span></h2>
+<table class="reservation">
+<thead>
+	<tr>
+		<th>日付</th>
+		<th>時間</th>
+		<th>室場名</th>
+		<th>申込番号<br>種目</th>
+		<th class="last">申込<br>状態</th>
+	</tr>
+</thead>
+<tbody>
+  <tr>
+    <td>04/10(土)</td>
+    <td>13:00～17:00</td>
+    <td class="text">スポーツ会館大体育室
+      <br>半面（最小：半面）
+    </td>
+    <td>1-01-202704-91<br>バレーボール</td>
+   <td>申込中</td>	
+ </tr>
+</tbody>
+</table>
+<p class="single"><input type="image" src="/koto_v2/jsp/images_jp/multi_images/btn-cancel.gif" title="取消" onclick="onConfirm()"></p>
+<h2><span>施設からのお知らせ</span></h2>
+</body></html>
