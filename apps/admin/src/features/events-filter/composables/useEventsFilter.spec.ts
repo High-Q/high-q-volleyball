@@ -92,6 +92,24 @@ describe("useEventsFilter — 初期化", () => {
     expect(h.filter.value.dir).toBe("asc");
     expect(h.filter.value.sort).toBe("date");
   });
+
+  it.each(["this-month", "last-month", "past-all", "all"] as const)(
+    "period=%s で dir 未指定なら新しい順 (desc) が既定",
+    async (period) => {
+      const h = await setup(`period=${period}`);
+      expect(h.filter.value.dir).toBe("desc");
+    },
+  );
+
+  it("dir を明示した URL はその向きを尊重する", async () => {
+    const h = await setup("period=past-all&dir=asc");
+    expect(h.filter.value.dir).toBe("asc");
+  });
+
+  it("不正な dir は期間の既定に fallback する", async () => {
+    const h = await setup("period=past-all&dir=banana");
+    expect(h.filter.value.dir).toBe("desc");
+  });
 });
 
 describe("useEventsFilter — setter で URL クエリが同期される", () => {
@@ -114,6 +132,39 @@ describe("useEventsFilter — setter で URL クエリが同期される", () =>
     await h.setSort("status", "desc");
     expect(h.router.currentRoute.value.query.sort).toBe("status");
     expect(h.router.currentRoute.value.query.dir).toBe("desc");
+  });
+
+  it("setPeriod で dir がその期間の既定に戻り、URL から dir が消える", async () => {
+    const h = await setup("period=past-all&dir=asc");
+    await h.setPeriod("upcoming");
+    expect(h.filter.value.dir).toBe("asc");
+    expect(h.router.currentRoute.value.query.dir).toBeUndefined();
+
+    await h.setSort("date", "desc");
+    await h.setPeriod("all");
+    expect(h.filter.value.dir).toBe("desc");
+    expect(h.router.currentRoute.value.query.dir).toBeUndefined();
+  });
+
+  it("setPeriod は sort を保つ", async () => {
+    const h = await setup("sort=status");
+    await h.setPeriod("past-all");
+    expect(h.filter.value.sort).toBe("status");
+  });
+
+  it("dir は期間の既定と違うときだけ URL に書かれる", async () => {
+    const h = await setup("period=past-all");
+    await h.setSort("date", "asc");
+    expect(h.router.currentRoute.value.query.dir).toBe("asc");
+    await h.setSort("date", "desc");
+    expect(h.router.currentRoute.value.query.dir).toBeUndefined();
+  });
+
+  it("期間の既定と同じ dir が URL にあっても、次の同期で取り除かれる", async () => {
+    const h = await setup("period=past-all&dir=desc");
+    await h.setSearch("練習");
+    expect(h.router.currentRoute.value.query.dir).toBeUndefined();
+    expect(h.filter.value.dir).toBe("desc");
   });
 
   it("setPage(3) で ?page=3 に同期（push 扱い）", async () => {
@@ -153,6 +204,11 @@ describe("useEventsFilter — isFiltered", () => {
 
   it("period が default 以外で isFiltered === true", async () => {
     const h = await setup("period=this-month");
+    expect(h.isFiltered.value).toBe(true);
+  });
+
+  it("dir が期間の既定と違えば isFiltered === true", async () => {
+    const h = await setup("dir=desc");
     expect(h.isFiltered.value).toBe(true);
   });
 });

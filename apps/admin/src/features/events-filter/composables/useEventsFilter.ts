@@ -7,7 +7,7 @@ import {
 } from "vue-router";
 import type { Period, SortDir, SortKey } from "@/entities/event";
 import type { EventVisibility, VenueId } from "@high-q/shared";
-import { DEFAULT_FILTER, type FilterState } from "../types";
+import { DEFAULT_FILTER, defaultDirFor, type FilterState } from "../types";
 
 /**
  * URL クエリ ↔ フィルタ状態の双方向同期 composable。
@@ -55,7 +55,7 @@ function parseFilter(query: LocationQuery): FilterState {
   const dirRaw = pickString(query, "dir");
   const dir = (VALID_DIRS as readonly string[]).includes(dirRaw ?? "")
     ? (dirRaw as SortDir)
-    : DEFAULT_FILTER.dir;
+    : defaultDirFor(period);
 
   const visibilityRaw = pickString(query, "visibility");
   const visibility = (VALID_VISIBILITIES as readonly string[]).includes(
@@ -90,7 +90,8 @@ function serialize(filter: FilterState): LocationQueryRaw {
   if (filter.visibility) q.visibility = filter.visibility;
   if (filter.search.length > 0) q.q = filter.search;
   if (filter.sort !== DEFAULT_FILTER.sort) q.sort = filter.sort;
-  if (filter.dir !== DEFAULT_FILTER.dir) q.dir = filter.dir;
+  // 既定の方向は期間で変わるため、期間の既定と違うときだけ書く
+  if (filter.dir !== defaultDirFor(filter.period)) q.dir = filter.dir;
   if (filter.page !== DEFAULT_FILTER.page) q.page = String(filter.page);
   return q;
 }
@@ -120,7 +121,7 @@ export function useEventsFilter(): UseEventsFilter {
     if (f.visibility !== undefined) return true;
     if (f.search.length > 0) return true;
     if (f.sort !== DEFAULT_FILTER.sort) return true;
-    if (f.dir !== DEFAULT_FILTER.dir) return true;
+    if (f.dir !== defaultDirFor(f.period)) return true;
     if (f.page !== DEFAULT_FILTER.page) return true;
     return false;
   });
@@ -138,7 +139,11 @@ export function useEventsFilter(): UseEventsFilter {
   }
 
   async function setPeriod(period: Period): Promise<void> {
-    await update({ ...filter.value, period, page: 1 }, "replace");
+    // 期間を切り替えたらソート方向はその期間の既定に戻す（D2）
+    await update(
+      { ...filter.value, period, dir: defaultDirFor(period), page: 1 },
+      "replace",
+    );
   }
 
   async function setVenue(venueId: VenueId | undefined): Promise<void> {
