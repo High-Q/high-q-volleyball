@@ -14,10 +14,10 @@
 
 ## 3. ドキュメント
 
-- [ ] 3.1 `docs/03-アーキテクチャ/04-開発・コーディング規約.md` の機械検知表で stylelint の severity を error にし、対象に `.css` を含むことを書く
-- [ ] 3.2 `CLAUDE.md`（Pillar 2 の機械検知表）の stylelint 行を error にする
-- [ ] 3.3 `openspec/project.md` の「`stylelint` で生 hex / 名前付きカラーを warning」を error に直す
-- [ ] 3.4 `warning` で stylelint を説明している箇所が他に残っていないか、`docs` / `openspec/specs` / `CLAUDE.md` を grep で確認する（archive 配下は対象外）
+- [x] 3.1 `docs/03-アーキテクチャ/04-開発・コーディング規約.md` の機械検知表で stylelint の severity を error にし、対象に `.css` を含むことを書く
+- [x] 3.2 `CLAUDE.md`（Pillar 2 の機械検知表）の stylelint 行を error にする
+- [x] 3.3 `openspec/project.md` の「`stylelint` で生 hex / 名前付きカラーを warning」を error に直す
+- [x] 3.4 `warning` で stylelint を説明している箇所が他に残っていないか、`docs` / `openspec/specs` / `CLAUDE.md` を grep で確認する（archive 配下は対象外）
 
 ## 4. 最終確認
 
