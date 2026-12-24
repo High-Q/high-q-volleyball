@@ -48,7 +48,8 @@ app → pages → widgets → features → entities → shared
   - ESLint `@typescript-eslint/no-restricted-imports` で `@supabase/supabase-js` を `shared/api/` に集約
   - ESLint `no-restricted-syntax` で `service_role` のクライアント露出を禁止
   - `dependency-cruiser` でレイヤー方向を CI 側からも二重検知
-  - `stylelint` で生 hex / 名前付きカラーを error（`.vue` の `<style>` と `.css`。HQ デザイントークン経由を強制）
+  - `stylelint` で生 hex / 名前付きカラー / 色関数を error（`.vue` の `<style>` と `.css`。HQ デザイントークン経由を強制）
+  - ESLint `vue/no-restricted-static-attribute` で SVG 色属性（`stroke` / `fill` 等）の生の色を error（`currentColor` で親の文字色を引き継ぐ）
 
 ## 開発プロセス（openspec ワークフロー）
 

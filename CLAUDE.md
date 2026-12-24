@@ -122,7 +122,8 @@ app → pages → widgets → features → entities → shared
 | cross-slice の Public API 経由 | `boundaries/no-private` | error |
 | Supabase client の `shared/api/` 集約 | `@typescript-eslint/no-restricted-imports` (allowTypeImports) | error |
 | `service_role` のクライアント側露出 | `no-restricted-syntax` (Edge Function は対象外) | error |
-| HQ デザイントークン経由（生 hex / 色名禁止） | `stylelint` | error |
+| HQ デザイントークン経由（生 hex / 色名 / 色関数禁止） | `stylelint` | error |
+| SVG 色属性の生の色（`currentColor` 等のみ可） | `vue/no-restricted-static-attribute` | error |
 
 → 意味理解が必要なレビュー（テストの意味的妥当性 / migration の既存データ影響等）は引き続きレム self-check 責務。CLAUDE.md Pillar 3 / 4 のチェックリストで担保。
 

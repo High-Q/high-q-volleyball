@@ -20,15 +20,15 @@
 
 ## 4. 検知の確認（一時ファイル）
 
-- [ ] 4.1 一時ファイル `apps/admin/src/ZzProbe.vue` を置く。テンプレートに `<svg fill="none" stroke="currentColor"><circle fill="white" /><rect fill="url(#g)" /></svg>` と `<Kicker color="accent" />` 相当、`<style>` に `background: hsl(0 0% 100%);` / `background: color-mix(in srgb, var(--hq-color-paper) 50%, transparent);` / `width: 32px;` を書く
-- [ ] 4.2 stylelint が `hsl(...)` だけを error にし、`color-mix(...)` と `32px` は報告しないことを確認する。ESLint が `fill="white"` だけを error にし、`currentColor` / `none` / `url(...)` / `color="accent"` は報告しないことを確認する。確認後、一時ファイルを削除する
+- [x] 4.1 一時ファイル `apps/admin/src/ZzProbe.vue` を置く。テンプレートに `<svg fill="none" stroke="currentColor"><circle fill="white" /><rect fill="url(#g)" /></svg>` と `<Kicker color="accent" />` 相当、`<style>` に `background: hsl(0 0% 100%);` / `background: color-mix(in srgb, var(--hq-color-paper) 50%, transparent);` / `width: 32px;` を書く
+- [x] 4.2 stylelint が `hsl(...)` だけを error にし、`color-mix(...)` と `32px` は報告しないことを確認する。ESLint が `fill="white"` だけを error にし、`currentColor` / `none` / `url(...)` / `color="accent"` は報告しないことを確認する。確認後、一時ファイルを削除する
 
 ## 5. ドキュメント
 
-- [ ] 5.1 `docs/03-アーキテクチャ/04-開発・コーディング規約.md` の機械検知表で、stylelint 行に色関数を加え、ESLint の SVG 色属性の行を追加する。表の下の注記を「生の px / rem は検知しない」とその理由（Tailwind 任意値が大半で stylelint から見えない／`<style>` の px は部品固有の寸法がほとんど／余白はトークン経由がほぼ守られている）に書き直し、`:stroke` のような動的な値と Tailwind の色クラスは検知しないことも書く
-- [ ] 5.2 `CLAUDE.md`（Pillar 2 の機械検知表）の stylelint 行を「生 hex / 色名 / 色関数禁止」にし、SVG 色属性の ESLint 行を追加する
-- [ ] 5.3 `openspec/project.md` の stylelint の記述に色関数を加え、SVG 色属性を ESLint で止めることを追記する
-- [ ] 5.4 「色関数は検知しない」「SVG 属性はレビューで確認」と書いた箇所が他に残っていないか、`docs` / `openspec/specs` / `CLAUDE.md` / 設定ファイルのコメントを grep で確認する（archive 配下は対象外）
+- [x] 5.1 `docs/03-アーキテクチャ/04-開発・コーディング規約.md` の機械検知表で、stylelint 行に色関数を加え、ESLint の SVG 色属性の行を追加する。表の下の注記を「生の px / rem は検知しない」とその理由（Tailwind 任意値が大半で stylelint から見えない／`<style>` の px は部品固有の寸法がほとんど／余白はトークン経由がほぼ守られている）に書き直し、`:stroke` のような動的な値と Tailwind の色クラスは検知しないことも書く
+- [x] 5.2 `CLAUDE.md`（Pillar 2 の機械検知表）の stylelint 行を「生 hex / 色名 / 色関数禁止」にし、SVG 色属性の ESLint 行を追加する
+- [x] 5.3 `openspec/project.md` の stylelint の記述に色関数を加え、SVG 色属性を ESLint で止めることを追記する
+- [x] 5.4 「色関数は検知しない」「SVG 属性はレビューで確認」と書いた箇所が他に残っていないか、`docs` / `openspec/specs` / `CLAUDE.md` / 設定ファイルのコメントを grep で確認する（archive 配下は対象外）
 
 ## 6. 最終確認
 
