@@ -21,7 +21,7 @@
 
 ## 4. 最終確認
 
-- [ ] 4.1 `pnpm -r lint` と `pnpm -r --if-present stylelint` が通ることを確認する
-- [ ] 4.2 翔太郎くんに、ローカルで `pnpm -r --if-present stylelint` を実行して通ることと、手元の `.vue` に `color: #fff` を書くとエディタで赤線・CLI でエラーになることを確かめる手順を案内し、OK をもらう
+- [x] 4.1 `pnpm -r lint` と `pnpm -r --if-present stylelint` が通ることを確認する
+- [x] 4.2 翔太郎くんに、ローカルで `pnpm -r --if-present stylelint` を実行して通ることと、手元の `.vue` に `color: #fff` を書くとエディタで赤線・CLI でエラーになることを確かめる手順を案内し、OK をもらう
 - [ ] 4.3 OK をもらったら PR を作成する（本文に Issue #311 を紐付け、CI の lint ジョブが緑になるまで見届ける）
 - [ ] 4.4 proposal の「決めておきたいこと」で推奨どおりに決まった場合、`/create-issue` で別 Issue（`rgba(...)` 7 箇所・SVG の `stroke="#fff"` 2 箇所・生の px の扱い）を起票する
