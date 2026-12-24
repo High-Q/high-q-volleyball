@@ -193,9 +193,8 @@ CI ワークフロー (`.github/workflows/ci.yml`) の構成要件を定義す�
 
 1. `service_role` 文字列の grep 検査（`apps/*/src/` 配下に出現したら fail）
 2. `dependency-cruiser` の依存方向検証（違反で fail）
-3. `stylelint` の `.vue` 内 `<style>` ブロック検査（warning で job 自体は pass）
 
-各 step は非ゼロ終了で job を fail させなければならない（SHALL、warning 設計の step を除く）。
+各 step は非ゼロ終了で job を fail させなければならない（SHALL、別要件で warning として定義された step を除く）。stylelint は本ジョブではなく `lint` ジョブで実行する（static-rule-enforcement の stylelint 要件を参照）。
 
 #### Scenario: static-checks が install を needs に持つ
 - **WHEN** `.github/workflows/ci.yml` の `jobs.static-checks` を読み込む
