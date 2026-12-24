@@ -7,9 +7,9 @@
 
 ## 2. 検知ルールの追加（赤を確認）
 
-- [ ] 2.1 `.stylelintrc.cjs` に `"function-disallowed-list": [["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color"]]` を追加する（D2）。冒頭コメントの「検知しないもの」を、色関数を外して「テンプレート属性の色（ESLint で検知）/ 生の px・rem（理由つき）」に書き直す
-- [ ] 2.2 `.eslintrc.js` の admin / reservation の override に `vue/no-restricted-static-attribute` を error で追加する（D3）。`key` は `/^(stroke|fill|stop-color|flood-color|lighting-color)$/`、`value` は `/^(?!(?:currentColor|none|transparent)$)(?!url\()/i`、`message` は「SVG の色は currentColor で親の文字色（トークン）を引き継ぐ」旨にする
-- [ ] 2.3 `pnpm -r --if-present stylelint` で色関数 7 件（admin 4・予約サイト 3）が error、`pnpm -r lint` で `stroke="#fff"` 2 件が error になることを確認・記録する
+- [x] 2.1 `.stylelintrc.cjs` に `"function-disallowed-list": [["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color"]]` を追加する（D2）。冒頭コメントの「検知しないもの」を、色関数を外して「テンプレート属性の色（ESLint で検知）/ 生の px・rem（理由つき）」に書き直す
+- [x] 2.2 `.eslintrc.js` の admin / reservation の override に `vue/no-restricted-static-attribute` を error で追加する（D3）。`key` は `/^(stroke|fill|stop-color|flood-color|lighting-color)$/`、`value` は `/^(?!(?:currentColor|none|transparent)$)(?!url\()/i`、`message` は「SVG の色は currentColor で親の文字色（トークン）を引き継ぐ」旨にする
+- [x] 2.3 `pnpm -r --if-present stylelint` で色関数 7 件（admin 4・予約サイト 3）が error、`pnpm -r lint` で `stroke="#fff"` 2 件が error になることを確認・記録する
 
 ## 3. 生の色の置き換え
 
