@@ -41,6 +41,11 @@ describe("HQ design tokens — color", () => {
     expect(HQ.color.warnOnDark).toBe("#d9a76a");
     expect(HQ.color.dangerOnDark).toBe("#e08672");
   });
+
+  it("すりガラス用の glass / glassBorder が同意バナーの元の値と一致する (Issue #412)", () => {
+    expect(HQ.color.glass).toBe("rgba(255,250,240,0.72)");
+    expect(HQ.color.glassBorder).toBe("rgba(255,255,255,0.45)");
+  });
 });
 
 describe("HQ design tokens — font", () => {
@@ -85,6 +90,11 @@ describe("HQ design tokens — shadow", () => {
     expect(typeof HQ.shadow.md).toBe("string");
     expect(HQ.shadow.sm.length).toBeGreaterThan(0);
     expect(HQ.shadow.md.length).toBeGreaterThan(0);
+  });
+
+  it("用途別の floating / knob が置き換え前の値と一致する (Issue #412)", () => {
+    expect(HQ.shadow.floating).toBe("0 8px 32px rgba(0,0,0,0.12)");
+    expect(HQ.shadow.knob).toBe("0 1px 2px rgba(0,0,0,0.15)");
   });
 });
 

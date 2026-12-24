@@ -19,6 +19,8 @@
   --hq-color-success-on-dark: #a8c08a;
   --hq-color-warn-on-dark: #d9a76a;
   --hq-color-danger-on-dark: #e08672;
+  --hq-color-glass: rgba(255,250,240,0.72);
+  --hq-color-glass-border: rgba(255,255,255,0.45);
   --hq-font-jp-display: "Klee One", "Shippori Mincho", "Noto Serif JP", serif;
   --hq-font-jp: "Zen Kaku Gothic New", "Noto Sans JP", system-ui, sans-serif;
   --hq-font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -38,5 +40,7 @@
   --hq-shadow-none: none;
   --hq-shadow-sm: 0 1px 2px rgba(31,29,26,0.04), 0 1px 1px rgba(31,29,26,0.06);
   --hq-shadow-md: 0 4px 12px rgba(31,29,26,0.06), 0 2px 4px rgba(31,29,26,0.04);
+  --hq-shadow-floating: 0 8px 32px rgba(0,0,0,0.12);
+  --hq-shadow-knob: 0 1px 2px rgba(0,0,0,0.15);
   --hq-motion-ease: cubic-bezier(.22,.61,.36,1);
 }

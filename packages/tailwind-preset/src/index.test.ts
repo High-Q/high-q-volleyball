@@ -34,6 +34,12 @@ describe("@high-q/tailwind-preset", () => {
       expect(colors["warn-on-dark"]).toBe(HQ.color.warnOnDark);
       expect(colors["danger-on-dark"]).toBe(HQ.color.dangerOnDark);
     });
+
+    it("すりガラス用の色を kebab-case で展開する (Issue #412)", () => {
+      const colors = preset.theme.extend.colors;
+      expect(colors.glass).toBe(HQ.color.glass);
+      expect(colors["glass-border"]).toBe(HQ.color.glassBorder);
+    });
   });
 
   describe("fontFamily (kebab-case 展開)", () => {
@@ -82,6 +88,8 @@ describe("@high-q/tailwind-preset", () => {
       expect(shadow["hq-none"]).toBe(HQ.shadow.none);
       expect(shadow["hq-sm"]).toBe(HQ.shadow.sm);
       expect(shadow["hq-md"]).toBe(HQ.shadow.md);
+      expect(shadow["hq-floating"]).toBe(HQ.shadow.floating);
+      expect(shadow["hq-knob"]).toBe(HQ.shadow.knob);
     });
   });
 

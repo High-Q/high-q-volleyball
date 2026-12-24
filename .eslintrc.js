@@ -164,6 +164,19 @@ module.exports = {
           },
         ],
 
+        // SVG の色属性に生の色を書くことを禁止 (#412)。stylelint は <style> しか見ないため ESLint で補う。
+        // 色は currentColor で親要素の文字色 (デザイントークン) を引き継ぐ。
+        // color 属性は Kicker 等の props (color="accent") と衝突するため対象外。
+        "vue/no-restricted-static-attribute": [
+          "error",
+          {
+            key: "/^(stroke|fill|stop-color|flood-color|lighting-color)$/",
+            value: "/^(?!(?:currentColor|none|transparent)$)(?!url\\()/i",
+            message:
+              "SVG の色は currentColor で親要素の文字色 (HQ デザイントークン) を引き継ぐ。生の色は禁止 (none / transparent / url() は可)。",
+          },
+        ],
+
         // 既存コードに合わせて TS 系を warning に下げる (本 change で error 一掃の負担を抑制)
         "@typescript-eslint/no-explicit-any": "warn",
         "@typescript-eslint/no-unused-vars": [

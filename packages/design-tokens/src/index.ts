@@ -29,6 +29,11 @@ const color = Object.freeze({
   successOnDark: "#a8c08a",
   warnOnDark: "#d9a76a",
   dangerOnDark: "#e08672",
+  // すりガラス表現 (backdrop-filter と組み合わせる、Issue #412)
+  /** すりガラスの半透明の面 (同意バナー等)。 */
+  glass: "rgba(255,250,240,0.72)",
+  /** すりガラスの縁の光沢線。 */
+  glassBorder: "rgba(255,255,255,0.45)",
 });
 
 const font = Object.freeze({
@@ -62,6 +67,11 @@ const shadow = Object.freeze({
   none: "none",
   sm: "0 1px 2px rgba(31,29,26,0.04), 0 1px 1px rgba(31,29,26,0.06)",
   md: "0 4px 12px rgba(31,29,26,0.06), 0 2px 4px rgba(31,29,26,0.04)",
+  // 以下は用途別 (sm / md の段階とは別系統、Issue #412)
+  /** 画面の上に浮かぶパネル (同意バナー等) の影。 */
+  floating: "0 8px 32px rgba(0,0,0,0.12)",
+  /** 切り替えスイッチのつまみの影。 */
+  knob: "0 1px 2px rgba(0,0,0,0.15)",
 });
 
 const motion = Object.freeze({

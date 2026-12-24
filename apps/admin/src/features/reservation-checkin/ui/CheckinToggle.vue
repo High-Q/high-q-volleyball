@@ -108,7 +108,7 @@ function handleKeydown(event: KeyboardEvent): void {
   height: 14px;
   border-radius: 50%;
   background: var(--hq-color-paper);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--hq-shadow-knob);
   transition: transform 150ms ease;
 }
 
