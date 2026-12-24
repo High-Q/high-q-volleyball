@@ -1,9 +1,9 @@
 ## 1. デザイントークンの追加（D1・テスト先行）
 
-- [ ] 1.1 `packages/design-tokens/src/index.test.ts` に、`HQ.color.glass === "rgba(255,250,240,0.72)"` / `HQ.color.glassBorder === "rgba(255,255,255,0.45)"` / `HQ.shadow.floating === "0 8px 32px rgba(0,0,0,0.12)"` / `HQ.shadow.knob === "0 1px 2px rgba(0,0,0,0.15)"` を確かめるテストを追加し、`pnpm --filter @high-q/design-tokens test` が失敗することを確認する
-- [ ] 1.2 `packages/design-tokens/src/index.ts` の `color` に `glass` / `glassBorder`、`shadow` に `floating` / `knob` を追加する（用途を JSDoc で 1 行ずつ添える。値は 1.1 と同じ）
-- [ ] 1.3 `pnpm --filter @high-q/design-tokens build:tokens` で `tokens.css` を再生成し、`--hq-color-glass` / `--hq-color-glass-border` / `--hq-shadow-floating` / `--hq-shadow-knob` が出力されたことを確認する。design-tokens のテストが通ることを確認する
-- [ ] 1.4 `packages/tailwind-preset/src/index.test.ts` に `shadow-hq-floating` / `shadow-hq-knob` と `glass` / `glass-border` 色の展開を確かめる期待値を追加し、preset のテストが通ることを確認する（preset 本体は自動展開なので変更しない）
+- [x] 1.1 `packages/design-tokens/src/index.test.ts` に、`HQ.color.glass === "rgba(255,250,240,0.72)"` / `HQ.color.glassBorder === "rgba(255,255,255,0.45)"` / `HQ.shadow.floating === "0 8px 32px rgba(0,0,0,0.12)"` / `HQ.shadow.knob === "0 1px 2px rgba(0,0,0,0.15)"` を確かめるテストを追加し、`pnpm --filter @high-q/design-tokens test` が失敗することを確認する
+- [x] 1.2 `packages/design-tokens/src/index.ts` の `color` に `glass` / `glassBorder`、`shadow` に `floating` / `knob` を追加する（用途を JSDoc で 1 行ずつ添える。値は 1.1 と同じ）
+- [x] 1.3 `pnpm --filter @high-q/design-tokens build:tokens` で `tokens.css` を再生成し、`--hq-color-glass` / `--hq-color-glass-border` / `--hq-shadow-floating` / `--hq-shadow-knob` が出力されたことを確認する。design-tokens のテストが通ることを確認する
+- [x] 1.4 `packages/tailwind-preset/src/index.test.ts` に `shadow-hq-floating` / `shadow-hq-knob` と `glass` / `glass-border` 色の展開を確かめる期待値を追加し、preset のテストが通ることを確認する（preset 本体は自動展開なので変更しない）
 
 ## 2. 検知ルールの追加（赤を確認）
 
