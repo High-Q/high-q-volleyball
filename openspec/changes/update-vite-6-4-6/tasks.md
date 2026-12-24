@@ -1,8 +1,8 @@
 ## 1. 依存更新
 
-- [ ] 1.1 `pnpm -r up vite@^6.4.6` を実行し、`apps/admin` / `apps/reservation` / `apps/lp` / `packages/ui` の `package.json` の vite 宣言を `^6.4.6` に揃え、`pnpm-lock.yaml` を再生成する（ルートの `pnpm.overrides` には追加しない）
-- [ ] 1.2 `pnpm why vite -r` で vite が 6.4.6 以上の単一系統（6 系）に揃い、6.4.5 以下が解決木に残っていないことを確認する（vitest 経由の解決も含む）
-- [ ] 1.3 `git diff --stat` で変更が上記 4 つの `package.json` と `pnpm-lock.yaml` のみであることを確認し、1 コミットにする
+- [x] 1.1 `pnpm -r up vite@^6.4.6` を実行し、`apps/admin` / `apps/reservation` / `apps/lp` / `packages/ui` の `package.json` の vite 宣言を `^6.4.6` に揃え、`pnpm-lock.yaml` を再生成する（ルートの `pnpm.overrides` には追加しない）
+- [x] 1.2 `pnpm why vite -r` で vite が 6.4.6 以上の単一系統（6 系）に揃い、6.4.5 以下が解決木に残っていないことを確認する（vitest 経由の解決も含む）
+- [x] 1.3 `git diff --stat` で変更が上記 4 つの `package.json` と `pnpm-lock.yaml` のみであることを確認し、1 コミットにする
 
 ## 2. 検証
 
