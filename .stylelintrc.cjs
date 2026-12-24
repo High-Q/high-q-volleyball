@@ -2,20 +2,27 @@
  * High Q monorepo root stylelint config.
  *
  * 主な目的:
- * - admin / reservation の .vue <style> ブロックで HQ デザイントークン (var(--hq-*)) を経ない
- *   生 hex / rgb カラーリテラル使用を warning として可視化
- * - 既存コードに大量に存在する可能性が高いため severity は warning に統一し、本 change で
- *   error 昇格はしない。error 昇格は別 Issue で扱う。
+ * - admin / reservation の .vue <style> ブロックと src 配下の .css で、HQ デザイントークン
+ *   (var(--hq-*)) を経ない生 hex / 名前付きカラーを error として止める (#311)。
+ * - 検知しないもの: 色関数 (rgb() / rgba() 等) / テンプレート属性の色 (SVG の stroke 等) /
+ *   生の px・rem。これらは別 Issue で扱う。
  *
+ * .vue は postcss-html、.css は標準の CSS として解析する (overrides で分ける)。
  * LP (apps/lp) は #310 (Vuetify 剥がし) 完了まで対象外。
  */
 module.exports = {
   extends: ["stylelint-config-standard", "stylelint-config-recommended-vue"],
-  customSyntax: "postcss-html",
+  overrides: [{ files: ["**/*.vue"], customSyntax: "postcss-html" }],
   rules: {
     // ===== HQ デザイントークン経ない生カラーリテラル禁止 =====
-    "color-no-hex": [true, { severity: "warning" }],
-    "color-named": ["never", { severity: "warning" }],
+    "color-no-hex": true,
+    "color-named": "never",
+
+    // ===== Tailwind の at-rule (style.css の @tailwind 等) は許可 =====
+    "at-rule-no-unknown": [
+      true,
+      { ignoreAtRules: ["tailwind", "apply", "layer", "config", "screen"] },
+    ],
 
     // ===== 既存コード対応で緩める stylistic rule =====
     "no-empty-source": null,

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "lint": "pnpm exec eslint --ext .ts,.tsx,.vue src",
-    "stylelint": "pnpm exec stylelint \"src/**/*.vue\"",
+    "stylelint": "pnpm exec stylelint \"src/**/*.{vue,css}\"",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest"

@@ -55,18 +55,6 @@ TBD - created by archiving change mechanize-rule-violation-detection. Update Pur
 - **WHEN** `supabase/functions/foo/index.ts` に `"service_role"` がある
 - **THEN** error が報告されない
 
-### Requirement: HQ デザイントークン経ない生 px / 生 hex を stylelint で warning にする
-
-リポジトリには `stylelint` および Vue SFC 対応の syntax / config が dev dependency として install されていなければならない（SHALL）。`apps/admin` と `apps/reservation` の `.vue` ファイル内 `<style>` ブロックは、`px` / `rem` の生数値、および hex / rgb の生カラーリテラルを使用したとき warning を報告しなければならない（SHALL）。`var(--hq-*)` および `0`、`100%` 等の dimensionless 値は許容する。本ルールは warning レベルで実装し、error 昇格は別 change で扱う（SHALL NOT error 昇格を本 change で行う）。
-
-#### Scenario: 生 px を含む style ブロックが warning
-- **WHEN** `apps/admin/src/widgets/foo/Foo.vue` の `<style>` ブロックに `padding: 16px` を含む
-- **THEN** stylelint の warning が報告される
-
-#### Scenario: var(--hq-*) は許容
-- **WHEN** 同じ場所に `padding: var(--hq-4)` を含む
-- **THEN** warning が報告されない
-
 ### Requirement: `apps/admin` と `apps/reservation` に `lint` script を追加する
 
 両 app の `package.json` には `lint` script が追加されていなければならない（SHALL）。`lint` script は `eslint` を `src/` 配下の `.ts` / `.tsx` / `.vue` に対して実行しなければならない（SHALL）。CI の lint job は `pnpm -r lint` または同等のコマンドで全 app の lint を実行しなければならない（SHALL）。
@@ -86,4 +74,34 @@ TBD - created by archiving change mechanize-rule-violation-detection. Update Pur
 #### Scenario: 依存方向違反で CI fail
 - **WHEN** `apps/admin/src/entities/X/foo.ts` が `@/features/Y` を import する状態で CI が起動する
 - **THEN** dependency-cruiser step が fail し CI job 全体が fail する
+
+### Requirement: HQ デザイントークンを経ない生の hex / 色名を stylelint で error にする
+
+リポジトリには `stylelint` および Vue SFC 対応の syntax / config が dev dependency として install されていなければならない（SHALL）。`apps/admin` と `apps/reservation` の `src/` 配下の `.vue` ファイル内 `<style>` ブロックと `.css` ファイルは、生の hex カラー（`#fff` 等）または名前付きカラー（`red` 等）を使用したとき、stylelint が error を報告しなければならない（SHALL）。`var(--hq-*)` によるデザイントークン参照は許容する（SHALL）。
+
+`.vue` は Vue SFC 用の syntax で、`.css` は標準の CSS syntax で解析しなければならない（SHALL）。`.css` で使う Tailwind の at-rule（`@tailwind` / `@apply` / `@layer` / `@config` / `@screen`）は未知の at-rule として報告してはならない（SHALL NOT）。
+
+CI の `lint` ジョブは `pnpm -r --if-present stylelint` を実行し、stylelint が error を報告したとき job を fail させなければならない（SHALL）。
+
+本ルールは、色関数（`rgb()` / `rgba()` 等）による色指定、テンプレート内の属性（SVG の `stroke` 等）に書かれた色、生の px / rem 値を検知しない。`apps/lp/**`（#310 完了まで）と `packages/**` は検査対象外とする。
+
+#### Scenario: .vue の style ブロックに生 hex があると error
+- **WHEN** `apps/admin/src/widgets/foo/Foo.vue` の `<style>` ブロックに `color: #123456` を含む
+- **THEN** stylelint が `color-no-hex` の error を報告し、終了コードが 0 以外になる
+
+#### Scenario: .vue の style ブロックに色名があると error
+- **WHEN** `apps/reservation/src/widgets/foo/Foo.vue` の `<style>` ブロックに `color: red` を含む
+- **THEN** stylelint が `color-named` の error を報告する
+
+#### Scenario: .css ファイルの生 hex も error
+- **WHEN** `apps/admin/src/style.css` に `color: #fff` を含む
+- **THEN** stylelint が `color-no-hex` の error を報告する
+
+#### Scenario: var(--hq-*) と Tailwind の at-rule は許容
+- **WHEN** `apps/admin/src/style.css` が `@tailwind base;` と `color: var(--hq-color-ink)` のみを含む
+- **THEN** stylelint は error も warning も報告しない
+
+#### Scenario: CI の lint ジョブが stylelint の error で fail する
+- **WHEN** 生の hex を `<style>` に含む `.vue` を追加した PR で CI が走る
+- **THEN** `lint` ジョブが fail する
 
