@@ -32,6 +32,6 @@
 
 ## 6. 最終確認
 
-- [ ] 6.1 `pnpm -r test`、`pnpm -r lint`、`pnpm -r --if-present stylelint`、`pnpm -r typecheck` が通ることを確認する
-- [ ] 6.2 verify-locally で確認手順を作って翔太郎くんに案内し、OK をもらう。admin（同意バナー・チェックイン切り替えの ON / OFF）と予約サイト（同意バナー・本人確認書類アップロード画面の完了表示とチェックマーク）の見た目が master と変わらないことを確かめてもらう。同意バナーは localStorage の `hq.consent.v1` を消すと再表示される
+- [x] 6.1 `pnpm -r test`、`pnpm -r lint`、`pnpm -r --if-present stylelint`、`pnpm -r typecheck` が通ることを確認する
+- [x] 6.2 verify-locally で確認手順を作って翔太郎くんに案内し、OK をもらう。admin（同意バナー・チェックイン切り替えの ON / OFF）と予約サイト（同意バナー・本人確認書類アップロード画面の完了表示とチェックマーク）の見た目が master と変わらないことを確かめてもらう。同意バナーは localStorage の `hq.consent.v1` を消すと再表示される
 - [ ] 6.3 OK をもらったら PR を作成する（本文に Issue #412 を紐付け、CI が緑になるまで見届ける）
