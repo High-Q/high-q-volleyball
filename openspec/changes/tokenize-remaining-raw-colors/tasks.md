@@ -13,10 +13,10 @@
 
 ## 3. 生の色の置き換え
 
-- [ ] 3.1 admin / 予約サイトの `widgets/consent-banner/ui/ConsentBanner.vue` の背景・枠・影を `var(--hq-color-glass)` / `var(--hq-color-glass-border)` / `var(--hq-shadow-floating)` に置き換える
-- [ ] 3.2 admin `features/reservation-checkin/ui/CheckinToggle.vue` のつまみの影を `var(--hq-shadow-knob)` に置き換える
-- [ ] 3.3 予約サイト `pages/SignupIdentityPage/components/SuccessBanner.vue` / `UploadSlot.vue` の `stroke="#fff"` を `stroke="currentColor"` に置き換える（親要素の `text-white` を引き継ぐ）
-- [ ] 3.4 `pnpm -r --if-present stylelint` と `pnpm -r lint` が error なしで通ることを確認する
+- [x] 3.1 admin / 予約サイトの `widgets/consent-banner/ui/ConsentBanner.vue` の背景・枠・影を `var(--hq-color-glass)` / `var(--hq-color-glass-border)` / `var(--hq-shadow-floating)` に置き換える
+- [x] 3.2 admin `features/reservation-checkin/ui/CheckinToggle.vue` のつまみの影を `var(--hq-shadow-knob)` に置き換える
+- [x] 3.3 予約サイト `pages/SignupIdentityPage/components/SuccessBanner.vue` / `UploadSlot.vue` の `stroke="#fff"` を `stroke="currentColor"` に置き換える（親要素の `text-white` を引き継ぐ）
+- [x] 3.4 `pnpm -r --if-present stylelint` と `pnpm -r lint` が error なしで通ることを確認する
 
 ## 4. 検知の確認（一時ファイル）
 

@@ -92,10 +92,10 @@ function reject(): void {
 
 <style scoped>
 .consent-banner-glass {
-  background: rgba(255, 250, 240, 0.72);
+  background: var(--hq-color-glass);
   backdrop-filter: blur(14px) saturate(1.5);
   -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--hq-color-glass-border);
+  box-shadow: var(--hq-shadow-floating);
 }
 </style>
