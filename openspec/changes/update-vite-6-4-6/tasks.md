@@ -9,7 +9,7 @@
 - [x] 2.1 `pnpm -r test` が全件 passed であることを確認する
 - [x] 2.2 `pnpm build`（lp / admin / reservation / `@high-q/ui` を含む全パッケージ）が成功することを確認する
 - [x] 2.3 `pnpm typecheck` / `pnpm lint` / `pnpm stylelint` が緑であることを確認する
-- [ ] 2.4 ローカル動作確認を案内する（verify-locally Skill）: slot B のポートで admin / reservation / lp の `pnpm dev` が起動し、トップ画面が表示されること・コンソールにエラーがないこと。翔太郎くんの OK を待つ
+- [x] 2.4 ローカル動作確認を案内する（verify-locally Skill）: slot B のポートで admin / reservation / lp の `pnpm dev` が起動し、トップ画面が表示されること・コンソールにエラーがないこと。翔太郎くんの OK を待つ
 
 ## 3. PR・後始末
 
