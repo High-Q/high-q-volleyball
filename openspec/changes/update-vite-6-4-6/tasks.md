@@ -13,6 +13,6 @@
 
 ## 3. PR・後始末
 
-- [ ] 3.1 PR を作成し、`gh pr checks --watch` で CI 全ジョブ（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認）」と「マージ後（Dependabot アラート #283 が closed）」の 2 段で書く
-- [ ] 3.2 追い越し済みの Dependabot PR #356（vite 6.4.3）/ #337（vitest 3.2.6）を、理由コメント付きでクローズする。#324（@vitejs/plugin-vue 6 系）は追い越していないためクローズしない
+- [x] 3.1 PR を作成し、`gh pr checks --watch` で CI 全ジョブ（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認）」と「マージ後（Dependabot アラート #283 が closed）」の 2 段で書く
+- [x] 3.2 追い越し済みの Dependabot PR #356（vite 6.4.3）/ #337（vitest 3.2.6）を、理由コメント付きでクローズする。#324（@vitejs/plugin-vue 6 系）は追い越していないためクローズしない
 - [ ] 3.3 マージ後、Dependabot の vite アラート（#283）が closed になったことを確認する
