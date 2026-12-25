@@ -4,9 +4,13 @@ import { getSupabase } from "@/shared/api/supabase";
 import type { EventDetailRow } from "../model/eventDetail.types";
 
 /**
- * `event_detail_view` を fetch する API layer。
+ * イベント詳細を fetch する API layer。
+ *
+ * #418 以降は権限つき関数 `admin_get_event_detail()`（`event_detail_view` と
+ * 同じ列・events.read 必須）を呼ぶ。権限なしは 42501 → PERMISSION_DENIED。
  *
  * 関連:
+ *   openspec/changes/admin-staff-role/specs/admin-event-detail/spec.md
  *   openspec/changes/admin-event-detail-screen/specs/admin-event-detail/spec.md
  *   openspec/changes/admin-event-detail-screen/design.md (D1, D7)
  */
@@ -30,7 +34,7 @@ function classifyError(error: { code?: string; message: string }): FetchErrorCod
 }
 
 /**
- * event_detail_view を id で SELECT。
+ * イベント詳細を id 指定で取得。
  *
  * - 0 行 → `EVENT_NOT_FOUND`（D7: 削除済み or RLS で見えない）
  * - RLS 拒否 → `PERMISSION_DENIED`
@@ -42,9 +46,7 @@ export async function getEventDetail(
   const supabase = getSupabase();
   try {
     const { data, error } = await supabase
-      .from("event_detail_view")
-      .select("*")
-      .eq("id", id as unknown as string)
+      .rpc("admin_get_event_detail", { p_event_id: id as unknown as string })
       .maybeSingle();
 
     if (error) {

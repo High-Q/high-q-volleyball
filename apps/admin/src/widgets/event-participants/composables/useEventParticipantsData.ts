@@ -64,7 +64,8 @@ function applyFilter(
       (r) =>
         r.display_name.toLowerCase().includes(q) ||
         (r.nickname !== null && r.nickname.toLowerCase().includes(q)) ||
-        r.email.toLowerCase().includes(q),
+        // email は副幹事・退会済みで null（#418）。null は照合しない
+        (r.email !== null && r.email.toLowerCase().includes(q)),
     );
   }
   if (filter.experience !== undefined) {

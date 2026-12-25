@@ -35,9 +35,11 @@ function makeBuilder() {
 
 let currentBuilder = makeBuilder();
 const fromMock = vi.fn();
+const rpcMock = vi.fn();
 
 const supabaseClient = {
   from: fromMock,
+  rpc: rpcMock,
 };
 
 vi.mock("@/shared/api/supabase", () => ({
@@ -49,13 +51,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   currentBuilder = makeBuilder();
   fromMock.mockReturnValue(currentBuilder);
+  rpcMock.mockReturnValue(currentBuilder);
   builderResult.data = [];
   builderResult.error = null;
   builderResult.count = 0;
 });
 
 describe("fetchEventsList", () => {
-  it("event_list_view を SELECT する", async () => {
+  it("権限つき関数 admin_list_events を件数つきで呼ぶ (#418)", async () => {
     const { fetchEventsList } = await import("./eventQueries");
     await fetchEventsList({
       period: "upcoming",
@@ -65,10 +68,12 @@ describe("fetchEventsList", () => {
       page: 1,
       per: 25,
     });
-    expect(fromMock).toHaveBeenCalledWith("event_list_view");
-    expect(currentBuilder.select).toHaveBeenCalledWith("*", {
-      count: "exact",
-    });
+    expect(rpcMock).toHaveBeenCalledWith(
+      "admin_list_events",
+      {},
+      { count: "exact" },
+    );
+    expect(fromMock).not.toHaveBeenCalledWith("event_list_view");
   });
 
   it("page=1 / per=25 のとき range(0, 24) を呼ぶ", async () => {

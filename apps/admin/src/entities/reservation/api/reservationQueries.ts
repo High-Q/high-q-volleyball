@@ -4,9 +4,14 @@ import { getSupabase } from "@/shared/api/supabase";
 import type { ParticipantRow } from "../model/reservation.types";
 
 /**
- * `event_participants_view` を fetch する API layer。
+ * 参加者（キャンセル待ちを含む）を fetch する API layer。
+ *
+ * #418 以降は権限つき関数 `admin_list_event_participants()`
+ * （`event_participants_view` と同じ列・participants.read 必須）を呼ぶ。
+ * email は members.contact.read を持つ時だけ値が入り、それ以外は null。
  *
  * 関連:
+ *   openspec/changes/admin-staff-role/specs/admin-event-detail/spec.md
  *   openspec/changes/admin-event-detail-screen/specs/admin-event-detail/spec.md
  *   openspec/changes/admin-event-detail-screen/design.md (D1)
  */
@@ -29,7 +34,7 @@ function classifyError(error: { code?: string; message: string }): FetchErrorCod
 }
 
 /**
- * 1 イベントの全参加者（status NOT IN ('cancelled')）を view 経由で取得。
+ * 1 イベントの全参加者（status NOT IN ('cancelled')）を権限つき関数経由で取得。
  *
  * created_at 昇順（予約順）で返す。クライアント側の filter / sort はこの上に載る。
  */
@@ -39,9 +44,9 @@ export async function getEventParticipants(
   const supabase = getSupabase();
   try {
     const { data, error } = await supabase
-      .from("event_participants_view")
-      .select("*")
-      .eq("event_id", eventId as unknown as string)
+      .rpc("admin_list_event_participants", {
+        p_event_id: eventId as unknown as string,
+      })
       .order("created_at", { ascending: true });
 
     if (error) {

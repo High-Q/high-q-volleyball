@@ -147,6 +147,13 @@ defineExpose({
         まだ予約がありません。
       </p>
       <p
+        v-else-if="view === 'error' && data.errorCode.value === 'PERMISSION_DENIED'"
+        role="alert"
+        class="font-jp text-sm text-danger py-hq-8 text-center"
+      >
+        閲覧する権限がありません。
+      </p>
+      <p
         v-else-if="view === 'error'"
         role="alert"
         class="font-jp text-sm text-danger py-hq-8 text-center"

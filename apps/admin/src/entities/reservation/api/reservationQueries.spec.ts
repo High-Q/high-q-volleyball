@@ -18,9 +18,9 @@ function makeBuilder() {
 }
 
 let currentBuilder = makeBuilder();
-const fromMock = vi.fn();
+const rpcMock = vi.fn();
 
-const supabaseClient = { from: fromMock };
+const supabaseClient = { rpc: rpcMock };
 
 vi.mock("@/shared/api/supabase", () => ({
   getSupabase: () => supabaseClient,
@@ -29,7 +29,7 @@ vi.mock("@/shared/api/supabase", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   currentBuilder = makeBuilder();
-  fromMock.mockReturnValue(currentBuilder);
+  rpcMock.mockReturnValue(currentBuilder);
   builderResult.data = [];
   builderResult.error = null;
 });
@@ -37,14 +37,14 @@ beforeEach(() => {
 const EVENT_ID = "00000000-0000-0000-0000-000000000001" as unknown as EventId;
 
 describe("getEventParticipants", () => {
-  it("event_participants_view を event_id で SELECT する", async () => {
+  it("権限つき関数 admin_list_event_participants を event_id 指定で呼ぶ (#418)", async () => {
     const { getEventParticipants } = await import("./reservationQueries");
 
     await getEventParticipants(EVENT_ID);
 
-    expect(fromMock).toHaveBeenCalledWith("event_participants_view");
-    expect(currentBuilder.select).toHaveBeenCalledWith("*");
-    expect(currentBuilder.eq).toHaveBeenCalledWith("event_id", EVENT_ID);
+    expect(rpcMock).toHaveBeenCalledWith("admin_list_event_participants", {
+      p_event_id: EVENT_ID,
+    });
     expect(currentBuilder.order).toHaveBeenCalledWith("created_at", {
       ascending: true,
     });
@@ -103,7 +103,7 @@ describe("getEventParticipants", () => {
   });
 
   it("network error で NETWORK_ERROR を返す", async () => {
-    fromMock.mockImplementationOnce(() => {
+    rpcMock.mockImplementationOnce(() => {
       throw new TypeError("Failed to fetch");
     });
     const { getEventParticipants } = await import("./reservationQueries");

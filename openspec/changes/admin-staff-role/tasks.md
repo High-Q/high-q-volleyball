@@ -5,7 +5,7 @@
 
 ## 進捗
 
-- 完了: 26 / 43 タスク
+- 完了: 31 / 43 タスク
 
 ---
 
@@ -55,11 +55,11 @@
 
 ## 6. admin: データ層を権限つき関数へ（TDD）
 
-- [ ] 6.1 `entities/event` の `fetchEventsList` を `supabase.rpc("admin_list_events", {}, { count: "exact" })` に置き換え、既存の絞り込み・並び替え・`range` をそのまま適用する。42501 → `PERMISSION_DENIED`。spec を先に更新。
-- [ ] 6.2 `entities/event-detail` の詳細取得を `rpc("admin_get_event_detail", { p_event_id })` に置き換え（0 件 → `EVENT_NOT_FOUND` は維持、42501 → `PERMISSION_DENIED`）。
-- [ ] 6.3 `entities/reservation` の参加者取得を `rpc("admin_list_event_participants", { p_event_id })` + `order("created_at")` に置き換え、`ParticipantRow.email` を `string | null` にする。参加者検索（`useEventParticipantsData`）はメールが null の行でメールを照合しない。
-- [ ] 6.4 `toggleCheckin` を `rpc("admin_set_reservation_checkin", ...)` に置き換え（戻り値 0 → `ALREADY_UPDATED`）、`updateGuestCount` を `rpc("admin_set_reservation_guest_count", ...)` に置き換える。既存のエラー写像（`PERMISSION_DENIED` / `INVALID_GUEST_COUNT` 等）とトーストを維持する。
-- [ ] 6.5 一覧・詳細・参加者の Error 状態に `PERMISSION_DENIED` の文言「閲覧する権限がありません。」を追加する。
+- [x] 6.1 `entities/event` の `fetchEventsList` を `supabase.rpc("admin_list_events", {}, { count: "exact" })` に置き換え、既存の絞り込み・並び替え・`range` をそのまま適用する。42501 → `PERMISSION_DENIED`。spec を先に更新。
+- [x] 6.2 `entities/event-detail` の詳細取得を `rpc("admin_get_event_detail", { p_event_id })` に置き換え（0 件 → `EVENT_NOT_FOUND` は維持、42501 → `PERMISSION_DENIED`）。
+- [x] 6.3 `entities/reservation` の参加者取得を `rpc("admin_list_event_participants", { p_event_id })` + `order("created_at")` に置き換え、`ParticipantRow.email` を `string | null` にする。参加者検索（`useEventParticipantsData`）はメールが null の行でメールを照合しない。
+- [x] 6.4 `toggleCheckin` を `rpc("admin_set_reservation_checkin", ...)` に置き換え（戻り値 0 → `ALREADY_UPDATED`）、`updateGuestCount` を `rpc("admin_set_reservation_guest_count", ...)` に置き換える。既存のエラー写像（`PERMISSION_DENIED` / `INVALID_GUEST_COUNT` 等）とトーストを維持する。
+- [x] 6.5 一覧・詳細・参加者の Error 状態に `PERMISSION_DENIED` の文言「閲覧する権限がありません。」を追加する。
 
 ## 7. admin: 画面の出し分け（UI 連続・テストは 9 でまとめて）
 

@@ -7,7 +7,7 @@ import type { FetchErrorCode } from "@/entities/event-detail";
  * /events/:id 画面の Error 状態。
  *
  * - EVENT_NOT_FOUND: 「イベントが見つかりません。削除済みの可能性があります」+「一覧へ戻る」CTA
- * - PERMISSION_DENIED: 「閲覧権限がありません」+「一覧へ戻る」CTA
+ * - PERMISSION_DENIED: 「閲覧する権限がありません。」+「一覧へ戻る」CTA（#418）
  * - NETWORK_ERROR / SERVER_ERROR: 「取得に失敗しました」+「再試行」CTA
  *
  * 関連:
@@ -29,7 +29,7 @@ const message = computed<string>(() => {
     case "EVENT_NOT_FOUND":
       return "イベントが見つかりません。削除済みの可能性があります。";
     case "PERMISSION_DENIED":
-      return "このイベントの閲覧権限がありません。";
+      return "閲覧する権限がありません。";
     case "NETWORK_ERROR":
       return "通信に失敗しました。再度お試しください。";
     case "SERVER_ERROR":

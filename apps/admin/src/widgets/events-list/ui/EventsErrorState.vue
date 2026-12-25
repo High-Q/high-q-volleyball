@@ -25,8 +25,8 @@ const message = computed<{ title: string; body: string }>(() => {
       };
     case "PERMISSION_DENIED":
       return {
-        title: "アクセス権限がありません",
-        body: "管理者権限が必要です。再度サインインしてください。",
+        title: "閲覧する権限がありません。",
+        body: "権限が変更された可能性があります。管理者に確認してください。",
       };
     case "SERVER_ERROR":
     default:

@@ -16,11 +16,16 @@ import type {
 } from "../model/event.types";
 
 /**
- * `event_list_view` を fetch する API layer。
+ * イベント一覧を fetch する API layer。
+ *
+ * #418 以降は権限つき関数 `admin_list_events()`（`event_list_view` と同じ列・
+ * events.read 必須）を呼び、絞り込み・並び替え・ページ送り・件数は関数の
+ * 結果に PostgREST のクエリでかける。権限なしは 42501 → PERMISSION_DENIED。
  *
  * 関連:
  *   openspec/changes/admin-events-list-screen/specs/admin-events-list/spec.md
  *   openspec/changes/admin-events-list-screen/design.md (D1, §5)
+ *   openspec/changes/admin-staff-role/specs/admin-events-list/spec.md
  */
 
 export type FetchErrorCode =
@@ -109,9 +114,7 @@ export async function fetchEventsList(
   const supabase = getSupabase();
 
   try {
-    let query = supabase
-      .from("event_list_view")
-      .select("*", { count: "exact" });
+    let query = supabase.rpc("admin_list_events", {}, { count: "exact" });
 
     const range = periodRange(filter.period, now);
     if (range.gte) {
