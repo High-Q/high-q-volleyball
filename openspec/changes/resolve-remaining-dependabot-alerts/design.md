@@ -12,6 +12,16 @@ master の Dependabot アラートは 33 件（critical 1 / high 17 / medium 15�
 | glob | 1 | テスト用 Vue 部品 → 整形ツール | テスト用 Vue 部品のマイナー更新で、整形ツールが新版（glob 13 系）に切り替わる。ESLint 8 経由の glob 7 系は脆弱範囲外 |
 | minimatch | 2 | ① TypeScript 用 ESLint 部品 ② 型チェックツール（vue-tsc 2 系）③ 整形ツール → editorconfig | ① はマイナー更新で修正版（11 系）に切り替わる。② は vue-tsc 3 系（メジャー）でしか外れない。③ は整形ツールの最新版でも修正版未対応の系統（10 系）のまま → **直せない** |
 
+**Apply 中の追加調査**: 更新後に `pnpm audit` で最新の advisory と照らし合わせたところ、Dependabot にまだアラートとして出ていない advisory（2026-11〜12 公開）が見つかった。マージ直後にアラートが再び増えないよう、本変更で併せて扱う。
+
+| パッケージ | 経路（親） | 調査結果 |
+|---|---|---|
+| ws | Supabase realtime / jsdom | 既存オーバーライドの下限が修正版未満 → 引き上げで解消 |
+| semver（6 系・7 系） | ESLint 系・stylelint 系・editorconfig ほか | 各系統に修正版あり → 系統を限定したオーバーライドで解消 |
+| parse5 | テスト環境の jsdom 25 系のみ | 修正版は 8 系のみ。jsdom 27 系以上（2 メジャー先）でしか外れない → **直せない** |
+| glob（13 系） | 整形ツール（上の更新で入る 13 系） | 修正版は 14 系のみ。整形ツールの最新版が 13 系を要求 → **直せない**（更新前の 10 系には別の advisory #274 があり、どちらにしても開発専用の経路に残る） |
+| domutils（追加 3 件） | stylelint 用 HTML 構文パーサ | 既存 3 件と同じ経路・同じ判断 |
+
 既存 spec `monorepo-workspace` は「親更新を優先、オーバーライドはメジャーを跨がない」を定めているが、「どちらでも直せない場合」と「使われなくなったオーバーライド」の扱いは書かれていない。
 
 江東区クローラー（GitHub Actions で 20 分ごと）と Supabase CLI（prd migration 適用・prd バックアップの GitHub Actions）は、開発ツールと違って運用中の自動処理で使われている。
@@ -20,13 +30,14 @@ master の Dependabot アラートは 33 件（critical 1 / high 17 / medium 15�
 
 **Goals:**
 - 更新で直せる 28 件を、spec の決まり（親更新優先・メジャーを跨がない）どおりに解消する
-- 直せない 5 件（domutils 3 / minimatch 2）は、経路を評価したうえで理由付きで dismiss し、見直しのきっかけを残す
+- 直せない 5 件（domutils 3 / minimatch 2）と、Apply 中に見つかった直せない advisory（parse5 / glob 13 系 / domutils 追加分）は、経路を評価したうえで理由付きで dismiss し、見直しのきっかけを残す
 - 江東区クローラーと Supabase CLI の動作が変わらないことを確かめる
 
 **Non-Goals:**
 - vue-tsc 3 系へのメジャー更新（minimatch を外しても、整形ツール経由の経路が残るためアラートは閉じない。型チェックの挙動が変わる大きな更新で、別に扱う）
 - stylelint 用 HTML 構文パーサ（postcss-html）2 系へのメジャー更新（上げても domutils は修正版にならない）
 - ESLint 9 / 10 への移行（#317 で扱う）
+- jsdom 27 系以上へのメジャー更新（parse5 を外すには必要だが、5 パッケージのテスト環境に関わる大きな更新で、別に扱う）
 - 開いたままの Dependabot PR（#320 / #322 / #324 / #335 / #336）の取り込み
 
 ## Decisions
@@ -63,9 +74,10 @@ HTML パーサの同一メジャー内のパッチ更新で、内部のセレク
 更新後も残る経路は次の 2 つで、いずれも入力は自分たちのリポジトリ内のファイルだけ。脆弱性はどちらも「悪意ある入力で CPU を食い潰す・パターン照合が誤る」種類で、第三者の入力が届かなければ発動しない。
 
 - domutils: stylelint が `.vue` ファイルの `<style>` を取り出すときの HTML 構文解析のみ。開発時と CI でしか動かない
-- minimatch: vue-tsc 2 系が tsconfig の include パターンを、整形ツールが `.editorconfig` のパターンを照合するときのみ。テストと型チェックでしか動かない
+- minimatch / glob 13 系: vue-tsc 2 系が tsconfig の include パターンを、整形ツールが `.editorconfig` やファイル検索のパターンを照合するときのみ。テストと型チェックでしか動かない
+- parse5: テスト環境（jsdom）が自分たちのコンポーネントの HTML を組み立てるときのみ。テストでしか動かない
 
-dismiss は、マージ後に Dependabot が再計算し、本当に残ったアラートだけを対象に行う（理由は `tolerable_risk`、コメントに経路・判断理由・見直しのきっかけ）。同じ内容をドキュメント（インフラ・CI/CD 構成）の「Dependabot アラートの扱い」に受容中リスク一覧として残す。見直しのきっかけは「postcss-html が domutils 4 系に対応したとき」「整形ツールが editorconfig 4 系（minimatch 11 系）に対応し、かつ vue-tsc を 3 系へ上げたとき」。
+dismiss は、マージ後に Dependabot が再計算し、本当に残ったアラートだけを対象に行う（理由は `tolerable_risk`、コメントに経路・判断理由・見直しのきっかけ）。同じ内容をドキュメント（インフラ・CI/CD 構成）の「Dependabot アラートの扱い」に受容中リスク一覧として残す。見直しのきっかけは「postcss-html が domutils 4 系に対応したとき」「整形ツールが editorconfig 4 系（minimatch 11 系）・glob 14 系に対応し、かつ vue-tsc を 3 系へ上げたとき」「jsdom を 27 系以上へ上げたとき」。Apply 時点で Dependabot 未発行の advisory は、マージ時点でアラートになっているものだけを dismiss し、残りは受容中リスク一覧に載せておいて、アラートが出たら同じ理由で dismiss する。
 
 - **不採用**: vue-tsc 3 系への更新を今回に含める。整形ツール経由の minimatch が残るためアラートは閉じず、型チェックの挙動が変わる大きな更新を抱き合わせる理由がない
 
@@ -84,7 +96,7 @@ dismiss は、マージ後に Dependabot が再計算し、本当に残ったア
 
 ## Migration Plan
 
-1. オーバーライド（cross-spawn 追加・postcss-selector-parser 引き上げ）
+1. オーバーライド（cross-spawn 追加・postcss-selector-parser 引き上げ・Apply 中に見つかった ws 引き上げ / semver 追加）
 2. 親パッケージ更新（Supabase CLI・HTML パーサ・テスト用 Vue 部品・TypeScript 用 ESLint 部品）と tar オーバーライドの削除
 3. `pnpm why -r` で 7 パッケージの解決版を確認し、残る経路が想定どおり（domutils は stylelint 経由のみ、minimatch は vue-tsc 2 系・整形ツール経由のみ）であることを確認
 4. テスト・ビルド・型チェック・Lint、クローラーの tsx 取り込み、Supabase CLI の dev 確認、ローカルでの画面確認
