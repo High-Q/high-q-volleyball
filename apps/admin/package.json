@@ -37,7 +37,7 @@
     "@types/node": "^22.0.0",
     "@types/qrcode": "^1.5.5",
     "@vitest/coverage-v8": "^4.1.12",
-    "@vue/test-utils": "^2.4.8",
+    "@vue/test-utils": "^2.6.0",
     "autoprefixer": "^10.4.0",
     "jsdom": "^25.0.0",
     "msw": "^2.6.0",
