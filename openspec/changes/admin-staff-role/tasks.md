@@ -5,7 +5,7 @@
 
 ## 進捗
 
-- 完了: 41 / 43 タスク
+- 完了: 42 / 43 タスク
 
 ---
 
@@ -79,7 +79,7 @@
 ## 9. docs と最終確認
 
 - [x] 9.1 `docs/06-品質・セキュリティ/03-アクセス制御・認可設計.md` を更新: §2 ロール定義に副幹事と権限キー表、§3 に 4 表の RLS、§4 に `has_permission` / `get_my_permissions` と権限つき関数、§7 に副幹事の任命は会員詳細シートから行う旨、§7.1 の認証ステート表に副幹事を追加。
-- [ ] 9.2 `pnpm -r test` / `pnpm lint` / `pnpm stylelint` / `pnpm typecheck` / `pnpm depcruise` / `pnpm --filter @high-q/admin build` がすべて通ることを確認する（UI 連続タスク 7・8 の component test 追加・更新もここで完了させる）。
+- [x] 9.2 `pnpm -r test` / `pnpm lint` / `pnpm stylelint` / `pnpm typecheck` / `pnpm depcruise` / `pnpm --filter @high-q/admin build` がすべて通ることを確認する（UI 連続タスク 7・8 の component test 追加・更新もここで完了させる）。
 - [ ] 9.3 dev で一般会員 1 名を副幹事に任命し、verify-locally Skill でローカル確認手順（管理者 / 副幹事 / 一般会員の 3 アカウント、design.md D7 の E2E 対象シナリオ ①② を含む）を翔太郎くんに案内して OK を待つ。
 
 ---
