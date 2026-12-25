@@ -12,6 +12,10 @@ vi.mock("@/widgets/events-list/composables/useEventsListData", () => ({
   useEventsListData: useEventsListDataMock,
 }));
 
+vi.mock("@/features/auth", () => ({
+  useAuthSession: () => ({ can: () => true }),
+}));
+
 vi.mock("@/entities/venue", () => ({
   useVenues: useVenuesMock,
   shortenVenueName: (name: string) => name,

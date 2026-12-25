@@ -8,6 +8,7 @@ import {
   type MemberDetailSource,
 } from "@/widgets/member-detail-sheet";
 import { PageBreadcrumb } from "@/widgets/page-breadcrumb";
+import { useAuthSession } from "@/features/auth";
 import { useRouteDetailQuery } from "@/features/route-detail-query";
 
 /**
@@ -22,9 +23,13 @@ import { useRouteDetailQuery } from "@/features/route-detail-query";
  * 関連:
  *   openspec/changes/admin-event-detail-screen/specs/admin-event-detail/spec.md
  *   openspec/changes/admin-mobile-responsive/specs/admin-event-detail/spec.md
+ *   openspec/changes/admin-staff-role/specs/admin-event-detail/spec.md (#418)
  */
 
 const route = useRoute();
+const session = useAuthSession();
+// 会員詳細シートは members.read を持つ時だけ組み込む（副幹事は ?detail= 直打ちでも開かない）
+const canOpenMember = computed<boolean>(() => session.can("members.read"));
 const { detail, openDetail, closeDetail } = useRouteDetailQuery();
 
 const eventId = computed<EventId | null>(() => {
@@ -37,6 +42,7 @@ const eventId = computed<EventId | null>(() => {
 const detailSource: MemberDetailSource = { detail, closeDetail };
 
 function onMemberClicked(memberId: MemberId): void {
+  if (!canOpenMember.value) return;
   void openDetail(memberId as unknown as string);
 }
 </script>
@@ -58,6 +64,6 @@ function onMemberClicked(memberId: MemberId): void {
       <EventDetailWidget :event-id="eventId" @member-clicked="onMemberClicked" />
     </div>
 
-    <MemberDetailSheet :source="detailSource" />
+    <MemberDetailSheet v-if="canOpenMember" :source="detailSource" />
   </div>
 </template>

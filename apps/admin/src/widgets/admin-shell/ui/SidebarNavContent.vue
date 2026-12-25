@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { useAuthSession } from "@/features/auth";
-import {
-  PendingCountBadge,
-  usePendingCount,
-} from "@/features/identity-document-pending-badge";
+import { canAccessRoute, useAuthSession } from "@/features/auth";
 import { ADMIN_NAV_ITEMS, isNavItemActive } from "../model/navItems";
+import PendingCountNavBadge from "./PendingCountNavBadge.vue";
 import ShellIcon from "./ShellIcon.vue";
 
 /**
@@ -16,15 +13,29 @@ import ShellIcon from "./ShellIcon.vue";
  * ナビ項目 / ログアウト押下時に `navigate` を emit する
  * (ドロワーはこれを受けて閉じる)。
  *
+ * 項目は利用者が入れるルートだけを出す（auth guard と同じ canAccessRoute）。
+ *
  * 関連:
  *   openspec/changes/admin-mobile-responsive/specs/admin-responsive-shell/spec.md
+ *   openspec/changes/admin-staff-role/specs/admin-responsive-shell/spec.md (#418)
  */
 const emit = defineEmits<{ navigate: [] }>();
 
 const route = useRoute();
 const router = useRouter();
 const session = useAuthSession();
-const { count: pendingCount } = usePendingCount();
+
+const visibleItems = computed(() =>
+  ADMIN_NAV_ITEMS.filter((item) =>
+    canAccessRoute(
+      { permission: item.permission },
+      {
+        isAdmin: session.isAdmin.value,
+        permissions: session.permissions.value,
+      },
+    ),
+  ),
+);
 
 const userEmail = computed<string>(
   () => session.session.value?.user?.email ?? "",
@@ -59,7 +70,7 @@ async function onSignOut(): Promise<void> {
     <!-- nav items -->
     <nav aria-label="メインナビゲーション" class="flex flex-col gap-hq-1">
       <RouterLink
-        v-for="item in ADMIN_NAV_ITEMS"
+        v-for="item in visibleItems"
         :key="item.routeName"
         :to="{ name: item.routeName }"
         class="flex min-h-[44px] items-center gap-hq-3 rounded-hq-sm border border-transparent px-hq-2 py-hq-2 font-jp text-sm text-ink-soft transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
@@ -86,7 +97,7 @@ async function onSignOut(): Promise<void> {
         </span>
         <span>{{ item.label }}</span>
         <span v-if="item.pendingBadge" class="ml-auto">
-          <PendingCountBadge :count="pendingCount" />
+          <PendingCountNavBadge />
         </span>
       </RouterLink>
     </nav>

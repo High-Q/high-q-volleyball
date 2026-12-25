@@ -9,7 +9,11 @@ import { Button, Kicker } from "@high-q/ui";
  * 関連: openspec/changes/admin-events-list-screen/specs/admin-events-list/spec.md
  */
 
-defineProps<{ isFiltered: boolean }>();
+defineProps<{
+  isFiltered: boolean;
+  /** 「新規作成」CTA を出すか（events.write。#418） */
+  canCreate: boolean;
+}>();
 
 const emit = defineEmits<{
   clickNew: [];
@@ -30,7 +34,7 @@ const emit = defineEmits<{
       <p class="mt-hq-2 font-jp text-sm text-muted">
         最初のイベントを作って、参加者を募集しましょう。
       </p>
-      <div class="mt-hq-6">
+      <div v-if="canCreate" class="mt-hq-6">
         <Button variant="primary" size="sm" @click="emit('clickNew')">
           新規作成
         </Button>

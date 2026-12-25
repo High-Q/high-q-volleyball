@@ -32,6 +32,22 @@ vi.mock("@/features/reservation-guest-edit", () => ({
 }));
 
 import EventParticipantsTable from "./EventParticipantsTable.vue";
+import type { ParticipantAbilities } from "../model/participantAbilities";
+
+const ALL: ParticipantAbilities = {
+  contact: true,
+  memberDetail: true,
+  cancel: true,
+  checkin: true,
+  guestCount: true,
+};
+const STAFF: ParticipantAbilities = {
+  contact: false,
+  memberDetail: false,
+  cancel: false,
+  checkin: true,
+  guestCount: true,
+};
 
 const EVENT_ID = "11111111-1111-1111-1111-111111111111" as unknown as EventId;
 
@@ -64,6 +80,7 @@ describe("EventParticipantsTable - nickname 併記", () => {
   it("nickname が登録されていれば氏名の直後に全角括弧で併記する", () => {
     wrapper = mount(EventParticipantsTable, {
       props: {
+        abilities: ALL,
         rows: [
           makeRow({
             reservation_id: "r1" as unknown as ReservationId,
@@ -80,6 +97,7 @@ describe("EventParticipantsTable - nickname 併記", () => {
   it("nickname が null の行は氏名のみ表示、括弧やプレースホルダーは出さない", () => {
     wrapper = mount(EventParticipantsTable, {
       props: {
+        abilities: ALL,
         rows: [
           makeRow({
             reservation_id: "r1" as unknown as ReservationId,
@@ -100,6 +118,7 @@ describe("EventParticipantsTable - nickname 併記", () => {
   it("退会済み会員行は nickname 併記しない（display_name = '退会済み会員' のみ）", () => {
     wrapper = mount(EventParticipantsTable, {
       props: {
+        abilities: ALL,
         rows: [
           makeRow({
             reservation_id: "r1" as unknown as ReservationId,
@@ -118,6 +137,7 @@ describe("EventParticipantsTable - nickname 併記", () => {
   it("nickname あり / なしの行が混在しても各行が独立に描画される", () => {
     wrapper = mount(EventParticipantsTable, {
       props: {
+        abilities: ALL,
         rows: [
           makeRow({
             reservation_id: "r1" as unknown as ReservationId,
@@ -146,6 +166,7 @@ describe("EventParticipantsTable - 氏名ボタン (member-clicked)", () => {
     const memberId = "11111111-1111-1111-1111-111111111111" as unknown as MemberId;
     wrapper = mount(EventParticipantsTable, {
       props: {
+        abilities: ALL,
         rows: [
           makeRow({
             reservation_id: "r1" as unknown as ReservationId,
@@ -168,6 +189,7 @@ describe("EventParticipantsTable - 氏名ボタン (member-clicked)", () => {
     const memberId = "22222222-2222-2222-2222-222222222222" as unknown as MemberId;
     wrapper = mount(EventParticipantsTable, {
       props: {
+        abilities: ALL,
         rows: [
           makeRow({
             reservation_id: "r1" as unknown as ReservationId,
@@ -191,6 +213,7 @@ describe("EventParticipantsTable - 氏名ボタン (member-clicked)", () => {
   it("aria-label に氏名のみ含まれ、ニックネームは含まれない", () => {
     wrapper = mount(EventParticipantsTable, {
       props: {
+        abilities: ALL,
         rows: [
           makeRow({
             reservation_id: "r1" as unknown as ReservationId,
@@ -209,6 +232,7 @@ describe("EventParticipantsTable - 氏名ボタン (member-clicked)", () => {
   it("退会済み会員行は <button> ではなく <span> として描画される", () => {
     wrapper = mount(EventParticipantsTable, {
       props: {
+        abilities: ALL,
         rows: [
           makeRow({
             reservation_id: "r1" as unknown as ReservationId,
@@ -228,7 +252,7 @@ describe("EventParticipantsTable - 氏名ボタン (member-clicked)", () => {
 
 describe("EventParticipantsTable - モバイルカード (#155)", () => {
   it("Table は hidden md:block、カードリストは md:hidden で出し分ける", () => {
-    wrapper = mount(EventParticipantsTable, { props: { rows: [makeRow()] } });
+    wrapper = mount(EventParticipantsTable, { props: { abilities: ALL, rows: [makeRow()] } });
     expect(wrapper.find(".hq-table-wrapper").classes()).toContain("hidden");
     expect(wrapper.find(".hq-table-wrapper").classes()).toContain("md:block");
     expect(wrapper.find("ul[role='list']").classes()).toContain("md:hidden");
@@ -236,7 +260,7 @@ describe("EventParticipantsTable - モバイルカード (#155)", () => {
 
   it("チェックイン済のカードは success-soft 背景でハイライトする", () => {
     wrapper = mount(EventParticipantsTable, {
-      props: { rows: [makeRow({ checked_in_at: "2026-04-28T10:30:00Z" })] },
+      props: { abilities: ALL, rows: [makeRow({ checked_in_at: "2026-04-28T10:30:00Z" })] },
     });
     const card = wrapper.find("ul[role='list'] > li");
     expect(card.classes()).toContain("bg-success-soft");
@@ -244,7 +268,7 @@ describe("EventParticipantsTable - モバイルカード (#155)", () => {
 
   it("未チェックインのカードはハイライトしない", () => {
     wrapper = mount(EventParticipantsTable, {
-      props: { rows: [makeRow({ checked_in_at: null })] },
+      props: { abilities: ALL, rows: [makeRow({ checked_in_at: null })] },
     });
     const card = wrapper.find("ul[role='list'] > li");
     expect(card.classes()).not.toContain("bg-success-soft");
@@ -252,7 +276,7 @@ describe("EventParticipantsTable - モバイルカード (#155)", () => {
 
   it("カードに全項目 + 操作 (チェックイン / キャンセル / 同伴) を保持する", () => {
     wrapper = mount(EventParticipantsTable, {
-      props: { rows: [makeRow()] },
+      props: { abilities: ALL, rows: [makeRow()] },
     });
     const card = wrapper.find("ul[role='list'] > li");
     expect(card.text()).toContain("山田 太郎");
@@ -263,8 +287,52 @@ describe("EventParticipantsTable - モバイルカード (#155)", () => {
   });
 
   it("カードの操作行は 44px 以上のタップ領域を確保する", () => {
-    wrapper = mount(EventParticipantsTable, { props: { rows: [makeRow()] } });
+    wrapper = mount(EventParticipantsTable, { props: { abilities: ALL, rows: [makeRow()] } });
     const card = wrapper.find("ul[role='list'] > li");
     expect(card.find(".min-h-\\[44px\\]").exists()).toBe(true);
+  });
+});
+
+describe("EventParticipantsTable - 副幹事の出し分け (#418)", () => {
+  it("メール列・キャンセル代行・氏名ボタンを描画せず、チェックインと同伴の操作は出る", () => {
+    wrapper = mount(EventParticipantsTable, {
+      props: {
+        abilities: STAFF,
+        rows: [makeRow({ email: null, nickname: "たろちゃん" })],
+      },
+    });
+    const text = wrapper.text();
+    expect(text).not.toContain("メール");
+    expect(text).not.toContain("yamada@example.com");
+    expect(wrapper.find(".stub-cancel").exists()).toBe(false);
+    expect(wrapper.find('button[aria-label$="の詳細を開く"]').exists()).toBe(false);
+    // 氏名 + ニックネームはプレーンテキストで併記される
+    expect(text).toContain("山田 太郎（たろちゃん）");
+    expect(wrapper.find(".stub-checkin").exists()).toBe(true);
+    expect(wrapper.find(".stub-guest").exists()).toBe(true);
+  });
+
+  it("チェックイン・同伴の権限が無ければ読み取り表示にする", () => {
+    wrapper = mount(EventParticipantsTable, {
+      props: {
+        abilities: { ...STAFF, checkin: false, guestCount: false },
+        rows: [
+          makeRow({ guest_count: 2, checked_in_at: "2026-04-28T10:30:00Z" }),
+        ],
+      },
+    });
+    expect(wrapper.find(".stub-checkin").exists()).toBe(false);
+    expect(wrapper.find(".stub-guest").exists()).toBe(false);
+    expect(wrapper.find('[data-testid="checkin-readonly"]').text()).toBe("済");
+    expect(wrapper.find('[data-testid="guest-readonly"]').text()).toBe("+2");
+  });
+
+  it("管理者 (ALL) ではメール列・キャンセル代行・氏名ボタンが出る", () => {
+    wrapper = mount(EventParticipantsTable, {
+      props: { abilities: ALL, rows: [makeRow()] },
+    });
+    expect(wrapper.text()).toContain("yamada@example.com");
+    expect(wrapper.find(".stub-cancel").exists()).toBe(true);
+    expect(wrapper.find('button[aria-label$="の詳細を開く"]').exists()).toBe(true);
   });
 });

@@ -5,7 +5,7 @@
 
 ## 進捗
 
-- 完了: 31 / 43 タスク
+- 完了: 36 / 43 タスク
 
 ---
 
@@ -63,11 +63,11 @@
 
 ## 7. admin: 画面の出し分け（UI 連続・テストは 9 でまとめて）
 
-- [ ] 7.1 ナビ: `navItems` に各項目の `permission?` を持たせ（ルート meta と一致させる。不一致を検出するテストを `app` 層に置く）、`SidebarNavContent` で入れる項目だけ描画。`usePendingCount` は本人確認書類項目を描画する時だけ動く小さな子コンポーネントへ移す。
-- [ ] 7.2 イベント一覧: `EventsToolbar` / `EventsEmptyState` の「新規作成」、`EventsTable` の「編集」「複製」（デスクトップ・モバイル）を `can('events.write')` で出し分け、操作列が空ならデスクトップの列ごと描画しない。
-- [ ] 7.3 イベント詳細 TopBar: 「編集」を `events.write`、「告知文をコピー」と `AnnouncementDialog` を `announcements.copy` で出し分ける。
-- [ ] 7.4 参加者表: メール列（ヘッダ・セル・モバイル行）を `members.contact.read`、氏名ボタンを `members.read`（無ければプレーンテキスト）、キャンセル代行を `reservations.cancel`、チェックイン Switch を `reservations.checkin`（無ければ「済」「未」の読み取り表示）、同伴数の増減を `reservations.guest_count.update`（無ければ数値表示）で出し分ける。
-- [ ] 7.5 `EventDetailPage`: `MemberDetailSheet` と `?detail=` の同期を `members.read` がある時だけ組み込む。
+- [x] 7.1 ナビ: `navItems` に各項目の `permission?` を持たせ（ルート meta と一致させる。不一致を検出するテストを `app` 層に置く）、`SidebarNavContent` で入れる項目だけ描画。`usePendingCount` は本人確認書類項目を描画する時だけ動く小さな子コンポーネントへ移す。
+- [x] 7.2 イベント一覧: `EventsToolbar` / `EventsEmptyState` の「新規作成」、`EventsTable` の「編集」「複製」（デスクトップ・モバイル）を `can('events.write')` で出し分け、操作列が空ならデスクトップの列ごと描画しない。
+- [x] 7.3 イベント詳細 TopBar: 「編集」を `events.write`、「告知文をコピー」と `AnnouncementDialog` を `announcements.copy` で出し分ける。
+- [x] 7.4 参加者表: メール列（ヘッダ・セル・モバイル行）を `members.contact.read`、氏名ボタンを `members.read`（無ければプレーンテキスト）、キャンセル代行を `reservations.cancel`、チェックイン Switch を `reservations.checkin`（無ければ「済」「未」の読み取り表示）、同伴数の増減を `reservations.guest_count.update`（無ければ数値表示）で出し分ける。
+- [x] 7.5 `EventDetailPage`: `MemberDetailSheet` と `?detail=` の同期を `members.read` がある時だけ組み込む。
 
 ## 8. admin: 副幹事の任命・解除
 

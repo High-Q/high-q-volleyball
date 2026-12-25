@@ -500,3 +500,15 @@ describe("router auth guard — 副幹事・権限 (#418)", () => {
     ]);
   });
 });
+
+describe("nav 項目とルート meta の権限が一致する (#418)", () => {
+  it("ADMIN_NAV_ITEMS の permission は遷移先ルートの meta.permission と同じ", async () => {
+    const { routes } = await import("./router");
+    const { ADMIN_NAV_ITEMS } = await import("@/widgets/admin-shell");
+    for (const item of ADMIN_NAV_ITEMS) {
+      const route = routes.find((r) => r.name === item.routeName);
+      expect(route, item.routeName).toBeDefined();
+      expect(item.permission, item.routeName).toBe(route?.meta?.permission);
+    }
+  });
+});

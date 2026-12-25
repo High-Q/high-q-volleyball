@@ -21,6 +21,7 @@ import {
   GuestCountStepper,
   useReservationGuestEdit,
 } from "@/features/reservation-guest-edit";
+import type { ParticipantAbilities } from "../model/participantAbilities";
 
 /**
  * 参加者一覧の DataTable 本体（Success 状態専用）。
@@ -28,12 +29,17 @@ import {
  * 列: アバター + 名前 + 初回バッジ / 経験 Badge / 同伴 / 予約日時 / メール /
  *      Switch チェックイン / キャンセル代行
  *
+ * 権限による出し分け（#418）は `abilities` で受け取る。権限が無い項目は描画しない
+ * （メール列・キャンセル代行・氏名ボタン）か読み取り表示にする（チェックイン・同伴）。
+ *
  * 関連:
  *   openspec/changes/admin-event-detail-screen/specs/admin-event-detail/spec.md
+ *   openspec/changes/admin-staff-role/specs/admin-event-detail/spec.md
  */
 
 const props = defineProps<{
   rows: ReadonlyArray<ParticipantRow>;
+  abilities: ParticipantAbilities;
 }>();
 
 const emit = defineEmits<{
@@ -97,6 +103,10 @@ const displayedRows = computed<DisplayedRow[]>(() =>
     __isWithdrawn: r.display_name === WITHDRAWN_DISPLAY_NAME,
   })),
 );
+
+function formatGuest(count: number): string {
+  return count > 0 ? `+${count}` : "–";
+}
 
 function onMemberClick(row: DisplayedRow): void {
   emit("member-clicked", row.member_id);
@@ -170,9 +180,9 @@ async function onGuestChange(
         <TableHead class="w-24 text-center">経験</TableHead>
         <TableHead class="w-24 text-center">同伴</TableHead>
         <TableHead class="w-32 text-right">予約日時</TableHead>
-        <TableHead class="w-56">メール</TableHead>
+        <TableHead v-if="abilities.contact" class="w-56">メール</TableHead>
         <TableHead class="w-32 text-center">チェックイン</TableHead>
-        <TableHead class="w-28 text-right">操作</TableHead>
+        <TableHead v-if="abilities.cancel" class="w-28 text-right">操作</TableHead>
       </TableRow>
     </TableHeader>
     <TableBody>
@@ -186,7 +196,7 @@ async function onGuestChange(
               {{ row.__initial }}
             </span>
             <button
-              v-if="!row.__isWithdrawn"
+              v-if="abilities.memberDetail && !row.__isWithdrawn"
               type="button"
               :aria-label="`${row.display_name} の詳細を開く`"
               class="rounded-hq-sm font-jp text-sm font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
@@ -197,7 +207,8 @@ async function onGuestChange(
             <span
               v-else
               class="font-jp text-sm font-medium text-ink"
-              >{{ row.display_name }}</span
+              >{{ row.display_name
+              }}<template v-if="row.nickname">（{{ row.nickname }}）</template></span
             >
             <Badge v-if="row.is_first_time" tone="accent">初回</Badge>
           </span>
@@ -209,27 +220,42 @@ async function onGuestChange(
         </TableCell>
         <TableCell class="whitespace-nowrap text-center">
           <GuestCountStepper
+            v-if="abilities.guestCount"
             :count="row.guest_count"
             :member-name="row.display_name"
             :in-flight="guest.isInFlight(row.reservation_id)"
             @change="(next) => onGuestChange(row, next)"
           />
+          <span v-else class="font-mono text-sm text-ink" data-testid="guest-readonly">{{
+            formatGuest(row.guest_count)
+          }}</span>
         </TableCell>
         <TableCell class="whitespace-nowrap text-right font-mono text-xs text-muted">
           {{ row.__whenLabel }}
         </TableCell>
-        <TableCell class="whitespace-nowrap font-mono text-xs text-muted">
+        <TableCell
+          v-if="abilities.contact"
+          class="whitespace-nowrap font-mono text-xs text-muted"
+        >
           {{ row.email }}
         </TableCell>
         <TableCell class="whitespace-nowrap text-center">
           <CheckinToggle
+            v-if="abilities.checkin"
             :checked="row.__isChecked"
             :member-name="row.display_name"
             :in-flight="checkin.isInFlight(row.reservation_id)"
             @toggle="onToggle(row)"
           />
+          <span
+            v-else
+            class="font-jp text-sm"
+            :class="row.__isChecked ? 'text-success' : 'text-muted'"
+            data-testid="checkin-readonly"
+            >{{ row.__isChecked ? "済" : "未" }}</span
+          >
         </TableCell>
-        <TableCell class="whitespace-nowrap text-right">
+        <TableCell v-if="abilities.cancel" class="whitespace-nowrap text-right">
           <ReservationCancelDialog
             :reservation-id="row.reservation_id"
             :member-name="row.display_name"
@@ -263,7 +289,7 @@ async function onGuestChange(
             >{{ row.__initial }}</span
           >
           <button
-            v-if="!row.__isWithdrawn"
+            v-if="abilities.memberDetail && !row.__isWithdrawn"
             type="button"
             :aria-label="`${row.display_name} の詳細を開く`"
             class="rounded-hq-sm font-jp text-base font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
@@ -271,9 +297,10 @@ async function onGuestChange(
             >{{ row.display_name
             }}<template v-if="row.nickname">（{{ row.nickname }}）</template></button
           >
-          <span v-else class="font-jp text-base font-medium text-ink">{{
-            row.display_name
-          }}</span>
+          <span v-else class="font-jp text-base font-medium text-ink"
+            >{{ row.display_name
+            }}<template v-if="row.nickname">（{{ row.nickname }}）</template></span
+          >
           <Badge v-if="row.is_first_time" tone="accent">初回</Badge>
         </span>
         <Badge :tone="EXP_TONE[row.experience_level]">{{
@@ -287,30 +314,44 @@ async function onGuestChange(
         <dt class="text-muted">同伴</dt>
         <dd>
           <GuestCountStepper
+            v-if="abilities.guestCount"
             :count="row.guest_count"
             :member-name="row.display_name"
             :in-flight="guest.isInFlight(row.reservation_id)"
             @change="(next) => onGuestChange(row, next)"
           />
+          <span v-else class="font-mono text-sm text-ink">{{
+            formatGuest(row.guest_count)
+          }}</span>
         </dd>
         <dt class="text-muted">予約日時</dt>
         <dd class="font-mono text-xs text-muted">{{ row.__whenLabel }}</dd>
-        <dt class="text-muted">メール</dt>
-        <dd class="min-w-0 truncate font-mono text-xs text-muted">
-          {{ row.email }}
-        </dd>
+        <template v-if="abilities.contact">
+          <dt class="text-muted">メール</dt>
+          <dd class="min-w-0 truncate font-mono text-xs text-muted">
+            {{ row.email }}
+          </dd>
+        </template>
       </dl>
 
       <div
         class="mt-hq-3 flex min-h-[44px] items-center justify-between gap-hq-3 border-t border-hairline-soft pt-hq-3"
       >
         <CheckinToggle
+          v-if="abilities.checkin"
           :checked="row.__isChecked"
           :member-name="row.display_name"
           :in-flight="checkin.isInFlight(row.reservation_id)"
           @toggle="onToggle(row)"
         />
+        <span
+          v-else
+          class="font-jp text-sm"
+          :class="row.__isChecked ? 'text-success' : 'text-muted'"
+          >チェックイン: {{ row.__isChecked ? "済" : "未" }}</span
+        >
         <ReservationCancelDialog
+          v-if="abilities.cancel"
           :reservation-id="row.reservation_id"
           :member-name="row.display_name"
           @cancelled="onCancelled(row.reservation_id as unknown as string)"

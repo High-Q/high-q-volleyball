@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRouter } from "vue-router";
+import { useAuthSession } from "@/features/auth";
 import { useEventsFilter } from "@/features/events-filter";
 import { useEventsListData } from "../composables/useEventsListData";
 import { useVenues } from "@/entities/venue";
@@ -16,9 +17,13 @@ import EventsPagination from "./EventsPagination.vue";
  *
  * 関連: openspec/changes/admin-events-list-screen/specs/admin-events-list/spec.md
  *       openspec/changes/admin-events-list-screen/design.md (§4)
+ *       openspec/changes/admin-staff-role/specs/admin-events-list/spec.md (#418 出し分け)
  */
 
 const router = useRouter();
+const session = useAuthSession();
+// 新規作成・編集・複製は events.write（副幹事は持たない）
+const canWrite = computed<boolean>(() => session.can("events.write"));
 
 const {
   filter,
@@ -56,6 +61,7 @@ function goNew(): void {
     <EventsToolbar
       :filter="filter"
       :venues="venues"
+      :can-create="canWrite"
       @update:search="setSearch"
       @update:period="setPeriod"
       @update:venue="setVenue"
@@ -75,6 +81,7 @@ function goNew(): void {
       <EventsEmptyState
         v-else-if="view === 'empty'"
         :is-filtered="isFiltered"
+        :can-create="canWrite"
         @click-new="goNew"
         @click-reset="reset"
       />
@@ -84,6 +91,7 @@ function goNew(): void {
         :rows="data"
         :sort="filter.sort"
         :dir="filter.dir"
+        :can-edit="canWrite"
         @update:sort="setSort"
       />
     </div>

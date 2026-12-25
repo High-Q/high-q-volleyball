@@ -30,6 +30,7 @@ async function renderTable(props: {
   rows: ReadonlyArray<EventListRow>;
   sort?: "date" | "status";
   dir?: "asc" | "desc";
+  canEdit?: boolean;
 }) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -60,6 +61,7 @@ async function renderTable(props: {
       sort: props.sort ?? "date",
       dir: props.dir ?? "asc",
       now: REF_NOW,
+      canEdit: props.canEdit ?? true,
     },
     global: { plugins: [router] },
   });
@@ -341,5 +343,15 @@ describe("EventsTable", () => {
       const card = wrapper.find("ul[role='list'] > li");
       expect(card.text()).toContain("9 名");
     });
+  });
+
+  it("canEdit=false（副幹事）では操作列・編集・複製を描画せず、詳細への導線は残る (#418)", async () => {
+    const wrapper = await renderTable({ rows: [baseRow()], canEdit: false });
+    expect(wrapper.text()).not.toContain("操作");
+    expect(wrapper.text()).not.toContain("編集");
+    expect(wrapper.text()).not.toContain("複製");
+    expect(
+      wrapper.find('a[aria-label$="の詳細を見る"]').exists(),
+    ).toBe(true);
   });
 });
