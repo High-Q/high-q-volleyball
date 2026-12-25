@@ -14,6 +14,7 @@ const BASE_ROW = {
   attended_count: 0,
   last_attended_at: null,
   has_identity_document: true,
+  role_names: [] as string[],
 };
 
 describe("MembersListTable correction badge (#296)", () => {
@@ -261,5 +262,34 @@ describe("MembersListTable モバイルカード (#155)", () => {
     const emitted = wrapper.emitted("click-row");
     expect(emitted).toBeTruthy();
     expect(emitted?.[0]?.[0]).toBe(BASE_ROW.id);
+  });
+});
+
+describe("MembersListTable role badge (#418)", () => {
+  it("運営ロールを持つ会員の氏名横にロール名 Badge を表示する", () => {
+    const wrapper = mount(MembersListTable, {
+      props: {
+        rows: [{ ...BASE_ROW, correction_request_count: 0, role_names: ["副幹事"] }],
+        sort: "last_attended_at",
+        dir: "desc",
+      },
+    });
+    const badges = wrapper.findAll("[data-testid='role-badge']");
+    expect(badges).toHaveLength(1);
+    expect(badges[0]!.text()).toBe("副幹事");
+    // モバイルカードにも表示される
+    expect(wrapper.text().match(/副幹事/g)?.length).toBe(2);
+  });
+
+  it("ロールの無い会員には表示しない", () => {
+    const wrapper = mount(MembersListTable, {
+      props: {
+        rows: [{ ...BASE_ROW, correction_request_count: 0 }],
+        sort: "last_attended_at",
+        dir: "desc",
+      },
+    });
+    expect(wrapper.find("[data-testid='role-badge']").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("副幹事");
   });
 });

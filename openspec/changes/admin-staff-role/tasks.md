@@ -5,7 +5,7 @@
 
 ## 進捗
 
-- 完了: 36 / 43 タスク
+- 完了: 40 / 43 タスク
 
 ---
 
@@ -71,10 +71,10 @@
 
 ## 8. admin: 副幹事の任命・解除
 
-- [ ] 8.1 `entities/member` にロール割り当ての API（対象会員の割り当てロール取得 / `staff` の任命 = `member_roles` insert（`assigned_by` は自分）/ 解除 = delete）を TDD で追加する。23505 → `ALREADY_ASSIGNED`、delete 0 件 → `NOT_ASSIGNED`、42501 → `PERMISSION_DENIED`。ロール id / ロールキーは Branded Type。`MemberListRow` に `roleNames: readonly string[]` を追加し、一覧・詳細の select に `role_names` を足す。
-- [ ] 8.2 `features/member-role-assign` を新設（composable + 確認ダイアログ）。任命・解除・二重操作・失敗の文言とトースト、成功時の `roleChanged` 通知。composable は TDD。
-- [ ] 8.3 `MemberDetailSheet` の修正依頼セクションと「危険な操作」の間に「運営ロール」セクションを追加（`roles.assign` があり、対象が管理者でない時だけ。Loading / Empty / Error / Success）。`roleChanged` で会員一覧を再取得する。
-- [ ] 8.4 会員一覧（`MembersListTable` のデスクトップ・モバイル）の氏名横にロール名 Badge を出す。
+- [x] 8.1 `entities/member` にロール割り当ての API（対象会員の割り当てロール取得 / `staff` の任命 = `member_roles` insert（`assigned_by` は自分）/ 解除 = delete）を TDD で追加する。23505 → `ALREADY_ASSIGNED`、delete 0 件 → `NOT_ASSIGNED`、42501 → `PERMISSION_DENIED`。ロール id / ロールキーは Branded Type。`MemberListRow` に `roleNames: readonly string[]` を追加し、一覧・詳細の select に `role_names` を足す。
+- [x] 8.2 `features/member-role-assign` を新設（composable + 確認ダイアログ）。任命・解除・二重操作・失敗の文言とトースト、成功時の `roleChanged` 通知。composable は TDD。
+- [x] 8.3 `MemberDetailSheet` の修正依頼セクションと「危険な操作」の間に「運営ロール」セクションを追加（`roles.assign` があり、対象が管理者でない時だけ。Loading / Empty / Error / Success）。`roleChanged` で会員一覧を再取得する。
+- [x] 8.4 会員一覧（`MembersListTable` のデスクトップ・モバイル）の氏名横にロール名 Badge を出す。
 
 ## 9. docs と最終確認
 

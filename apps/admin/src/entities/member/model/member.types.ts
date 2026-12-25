@@ -18,6 +18,17 @@ import type {
  *   supabase/migrations/20260515133901_add_members_admin_note_and_views.sql
  */
 
+declare const roleIdBrand: unique symbol;
+
+/** `roles.id`（#418）。 */
+export type RoleId = string & { readonly [roleIdBrand]: "RoleId" };
+
+/**
+ * 運営ロールのキー（#418）。今回は副幹事（staff）のみ。
+ * 管理者は members.role = 'admin' の組み込みロールで、ここには含めない。
+ */
+export type RoleKey = "staff";
+
 /**
  * `member_list_view` の DTO。一覧画面の 1 行。
  */
@@ -40,6 +51,8 @@ export interface MemberListRow {
   correction_request_count: number;
   /** #293 identity_documents 行が 1 件以上で true、`status` は問わない。 */
   has_identity_document: boolean;
+  /** #418 割り当てられた運営ロールの表示名（昇順）。無ければ空配列。 */
+  role_names: string[];
 }
 
 /**
