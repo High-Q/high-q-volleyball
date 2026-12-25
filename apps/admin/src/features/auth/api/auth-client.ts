@@ -5,6 +5,7 @@ import type {
 } from "@supabase/supabase-js";
 import { getSupabase } from "@/shared/api/supabase";
 import type { Aal } from "../types";
+import { isPermission, type Permission } from "../model/permissions";
 
 /**
  * features/auth — Supabase Auth の薄いラッパー。
@@ -34,13 +35,34 @@ export async function sendMagicLink(email: string): Promise<void> {
   }
 }
 
-export async function checkIsAdmin(): Promise<boolean> {
+export type MyPermissions = {
+  isAdmin: boolean;
+  permissions: Permission[];
+};
+
+type MyPermissionsRow = {
+  is_admin: boolean | null;
+  permissions: string[] | null;
+};
+
+/**
+ * 自分が管理者か / 持っている権限キーを取得する（#418）。
+ * `get_my_permissions()` は 1 行の table を返す。未知のキーは捨てる。
+ */
+export async function fetchMyPermissions(): Promise<MyPermissions> {
   const supabase = getSupabase();
-  const { data, error } = await supabase.rpc("is_admin");
+  const { data, error } = await supabase.rpc("get_my_permissions");
   if (error) {
     throw error;
   }
-  return data === true;
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | MyPermissionsRow
+    | null
+    | undefined;
+  return {
+    isAdmin: row?.is_admin === true,
+    permissions: (row?.permissions ?? []).filter(isPermission),
+  };
 }
 
 export async function signOut(): Promise<void> {

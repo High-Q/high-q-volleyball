@@ -9,12 +9,14 @@ const session = {
   aal: ref<"aal1" | "aal2">("aal1"),
   hasMfaFactor: ref<boolean>(false),
   isAdmin: ref<boolean | null>(null),
+  permissions: ref<ReadonlySet<string> | null>(null),
   ready: vi.fn(),
   signOut: vi.fn(),
   refresh: vi.fn(),
 };
 
-vi.mock("@/features/auth", () => ({
+vi.mock("@/features/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/auth")>()),
   useAuthSession: () => session,
 }));
 
@@ -26,6 +28,7 @@ beforeEach(() => {
   session.aal.value = "aal1";
   session.hasMfaFactor.value = false;
   session.isAdmin.value = null;
+  session.permissions.value = null;
   session.ready.mockResolvedValue(undefined);
   session.signOut.mockResolvedValue(undefined);
 
@@ -91,6 +94,17 @@ describe("AuthCallbackPage", () => {
     expect(router.currentRoute.value.path).toBe("/");
   });
 
+  it("AAL2 副幹事 (events.read) で /events にリダイレクト (#418)", async () => {
+    session.status.value = "authenticated";
+    session.aal.value = "aal2";
+    session.isAdmin.value = false;
+    session.permissions.value = new Set(["events.read", "participants.read"]);
+
+    await mountAt("/auth/callback");
+    expect(session.signOut).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/events");
+  });
+
   it("AAL1 + factor 未登録で /mfa/setup にリダイレクト", async () => {
     session.status.value = "authenticated";
     session.aal.value = "aal1";
@@ -113,6 +127,7 @@ describe("AuthCallbackPage", () => {
     session.status.value = "authenticated";
     session.aal.value = "aal2";
     session.isAdmin.value = false;
+    session.permissions.value = new Set();
 
     await mountAt("/auth/callback");
     expect(session.signOut).toHaveBeenCalled();

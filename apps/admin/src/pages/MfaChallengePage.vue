@@ -5,7 +5,7 @@ import { Button, Kicker } from "@high-q/ui";
 import FormField from "@/shared/ui/FormField.vue";
 import Input from "@/shared/ui/Input.vue";
 import Label from "@/shared/ui/Label.vue";
-import { useMfaChallenge } from "@/features/auth";
+import { navigateHome, useAuthSession, useMfaChallenge } from "@/features/auth";
 
 /**
  * 既存 TOTP factor で再認証 (challenge + verify)。
@@ -16,6 +16,7 @@ import { useMfaChallenge } from "@/features/auth";
  */
 
 const router = useRouter();
+const session = useAuthSession();
 const { status, error, start, submitCode } = useMfaChallenge();
 
 const code = ref<string>("");
@@ -39,7 +40,7 @@ const errorMessage = computed<string | null>(() => {
 
 function handleStatus(next: typeof status.value) {
   if (next === "success") {
-    void router.replace({ name: "dashboard" });
+    void navigateHome(router, session);
   }
   if (next === "awaiting-code") {
     code.value = "";
@@ -54,7 +55,7 @@ function handleError() {
 
 onMounted(async () => {
   if (status.value === "success") {
-    void router.replace({ name: "dashboard" });
+    void navigateHome(router, session);
     return;
   }
   if (status.value === "idle") {

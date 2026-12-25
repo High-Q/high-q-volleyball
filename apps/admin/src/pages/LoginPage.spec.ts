@@ -116,7 +116,9 @@ describe("LoginPage", () => {
   it("?reason=not-admin で Error バナーが表示される", async () => {
     const wrapper = await mountAt({ reason: "not-admin" });
     expect(wrapper.find('[role="alert"]').exists()).toBe(true);
-    expect(wrapper.text()).toContain("管理者権限");
+    expect(wrapper.text()).toContain(
+      "このアカウントには管理画面の利用権限がありません。",
+    );
   });
 
   it("?reason=link-invalid で Error バナーが表示される", async () => {

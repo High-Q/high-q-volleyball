@@ -5,7 +5,7 @@
 
 ## 進捗
 
-- 完了: 18 / 43 タスク
+- 完了: 24 / 43 タスク
 
 ---
 
@@ -41,12 +41,12 @@
 
 ## 4. admin: 認証と権限（TDD）
 
-- [ ] 4.1 `features/auth` に権限キーの union 型 `Permission` と定数一覧を追加し、Public API から公開する。unit test で 10 キーを固定する。
-- [ ] 4.2 `auth-client.ts` の `checkIsAdmin` を `fetchMyPermissions()`（`rpc("get_my_permissions")` → `{ isAdmin, permissions }`、未知のキーは捨てる）に置き換える。spec を先に更新（RED）。
-- [ ] 4.3 `useAuthSession` に `permissions: Ref<ReadonlySet<Permission> | null>` と `can(p)`（管理者は常に true）と `hasAnyAccess` を追加。AAL2 でのみ取得、AAL1 / 未ログインは `null`、取得失敗は `isAdmin=false`・空集合、`signOut` でクリア。`useAuthSession.spec.ts` を先に更新。
-- [ ] 4.4 着地先の解決関数（`features/auth` に `resolveHomeRoute(session)`: 管理者 → `dashboard`、`events.read` → `events`、どちらも無ければ `null`）を unit test 先行で実装する。
-- [ ] 4.5 `AuthCallbackPage` / `MfaChallengePage` / `MfaSetupPage` の `dashboard` 直指定を着地先の解決関数に置き換え、利用権限なしはサインアウト → `not-admin`。各 spec を更新する。
-- [ ] 4.6 `LoginPage` の `not-admin` 文言を「このアカウントには管理画面の利用権限がありません。」に、説明文を運営メンバー向けに改める。spec を更新する。
+- [x] 4.1 `features/auth` に権限キーの union 型 `Permission` と定数一覧を追加し、Public API から公開する。unit test で 10 キーを固定する。
+- [x] 4.2 `auth-client.ts` の `checkIsAdmin` を `fetchMyPermissions()`（`rpc("get_my_permissions")` → `{ isAdmin, permissions }`、未知のキーは捨てる）に置き換える。spec を先に更新（RED）。
+- [x] 4.3 `useAuthSession` に `permissions: Ref<ReadonlySet<Permission> | null>` と `can(p)`（管理者は常に true）と `hasAnyAccess` を追加。AAL2 でのみ取得、AAL1 / 未ログインは `null`、取得失敗は `isAdmin=false`・空集合、`signOut` でクリア。`useAuthSession.spec.ts` を先に更新。
+- [x] 4.4 着地先の解決関数（`features/auth` に `resolveHomeRoute(session)`: 管理者 → `dashboard`、`events.read` → `events`、どちらも無ければ `null`）を unit test 先行で実装する。
+- [x] 4.5 `AuthCallbackPage` / `MfaChallengePage` / `MfaSetupPage` の `dashboard` 直指定を着地先の解決関数に置き換え、利用権限なしはサインアウト → `not-admin`。各 spec を更新する。
+- [x] 4.6 `LoginPage` の `not-admin` 文言を「このアカウントには管理画面の利用権限がありません。」に、説明文を運営メンバー向けに改める。spec を更新する。
 
 ## 5. admin: ルーター（TDD）
 

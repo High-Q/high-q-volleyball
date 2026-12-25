@@ -6,7 +6,7 @@ import { Button, Kicker } from "@high-q/ui";
 import FormField from "@/shared/ui/FormField.vue";
 import Input from "@/shared/ui/Input.vue";
 import Label from "@/shared/ui/Label.vue";
-import { useMfaEnrollment } from "@/features/auth";
+import { navigateHome, useAuthSession, useMfaEnrollment } from "@/features/auth";
 
 /**
  * 初回 MFA 登録 (TOTP factor enroll + verify)。
@@ -17,6 +17,7 @@ import { useMfaEnrollment } from "@/features/auth";
  */
 
 const router = useRouter();
+const session = useAuthSession();
 const {
   status,
   error,
@@ -64,7 +65,7 @@ async function regenerateQr(): Promise<void> {
 onMounted(async () => {
   await regenerateQr();
   if (status.value === "success") {
-    void router.replace({ name: "dashboard" });
+    void navigateHome(router, session);
   }
   if (status.value === "idle") {
     void enroll();
@@ -77,7 +78,7 @@ watch(uri, () => {
 
 watch(status, (next) => {
   if (next === "success") {
-    void router.replace({ name: "dashboard" });
+    void navigateHome(router, session);
   }
   if (next === "awaiting-code") {
     code.value = "";
