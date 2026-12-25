@@ -5,7 +5,7 @@
 
 ## 進捗
 
-- 完了: 24 / 43 タスク
+- 完了: 26 / 43 タスク
 
 ---
 
@@ -50,8 +50,8 @@
 
 ## 5. admin: ルーター（TDD）
 
-- [ ] 5.1 route meta に `permission?: Permission` を型付きで追加し、`events` / `events-detail` に `events.read` を宣言する。ルートに入れるかの判定関数（`canAccessRoute(meta, session)`: public は可、`permission` があれば `can()`、無ければ管理者のみ）を作る。
-- [ ] 5.2 `registerAuthGuard` を spec（app-routing の 8 段階）どおりに改修: 利用権限なしはサインアウト、入れないルートは着地先へ、`/login`・`/mfa*` 再訪も着地先へ。`router.spec.ts` に副幹事（`/`・`/members`・`/events/new`・`/events/:id/edit`・`/identity-documents`・`/settings` → `/events`、`/events`・`/events/:id` は通過、`/login` → `/events`）と一般会員のケースを先に追加する。
+- [x] 5.1 route meta に `permission?: Permission` を型付きで追加し、`events` / `events-detail` に `events.read` を宣言する。ルートに入れるかの判定関数（`canAccessRoute(meta, session)`: public は可、`permission` があれば `can()`、無ければ管理者のみ）を作る。
+- [x] 5.2 `registerAuthGuard` を spec（app-routing の 8 段階）どおりに改修: 利用権限なしはサインアウト、入れないルートは着地先へ、`/login`・`/mfa*` 再訪も着地先へ。`router.spec.ts` に副幹事（`/`・`/members`・`/events/new`・`/events/:id/edit`・`/identity-documents`・`/settings` → `/events`、`/events`・`/events/:id` は通過、`/login` → `/events`）と一般会員のケースを先に追加する。
 
 ## 6. admin: データ層を権限つき関数へ（TDD）
 

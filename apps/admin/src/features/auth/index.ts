@@ -28,6 +28,7 @@ export {
   type AccessState,
 } from "./model/homeRoute";
 export { navigateHome } from "./model/navigateHome";
+export { canAccessRoute, type RouteAccessMeta } from "./model/routeAccess";
 export type {
   AuthStatus,
   AuthError,

@@ -7,12 +7,14 @@ const session = {
   aal: ref<"aal1" | "aal2">("aal1"),
   hasMfaFactor: ref<boolean>(false),
   isAdmin: ref<boolean | null>(null),
+  permissions: ref<ReadonlySet<string> | null>(null),
   ready: vi.fn(),
   signOut: vi.fn(),
   refresh: vi.fn(),
 };
 
-vi.mock("@/features/auth", () => ({
+vi.mock("@/features/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/auth")>()),
   useAuthSession: () => session,
 }));
 
@@ -22,6 +24,7 @@ beforeEach(() => {
   session.aal.value = "aal1";
   session.hasMfaFactor.value = false;
   session.isAdmin.value = null;
+  session.permissions.value = null;
   session.ready.mockResolvedValue(undefined);
   session.signOut.mockResolvedValue(undefined);
 });
@@ -392,5 +395,108 @@ describe("router auth guard — /members (#150)", () => {
     await router.isReady();
     expect(router.currentRoute.value.path).toBe("/login");
     expect(router.currentRoute.value.query.reason).toBe("not-admin");
+  });
+});
+
+describe("router auth guard — 副幹事・権限 (#418)", () => {
+  function asStaff() {
+    session.status.value = "authenticated";
+    session.aal.value = "aal2";
+    session.isAdmin.value = false;
+    session.permissions.value = new Set([
+      "events.read",
+      "participants.read",
+      "reservations.checkin",
+      "reservations.guest_count.update",
+    ]);
+  }
+
+  it.each([
+    "/",
+    "/members",
+    "/events/new",
+    "/events/abc/edit",
+    "/venues",
+    "/identity-documents",
+    "/identity-documents/abc",
+    "/announcement-template",
+    "/announcements",
+    "/settings",
+  ])("副幹事が管理者専用ルート %s に来たら /events へ (サインアウトしない)", async (path) => {
+    asStaff();
+    const router = await createTestRouter();
+    await router.push(path);
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe("/events");
+    expect(session.signOut).not.toHaveBeenCalled();
+  });
+
+  it("副幹事は /events を描画できる", async () => {
+    asStaff();
+    const router = await createTestRouter();
+    await router.push("/events");
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe("events");
+  });
+
+  it("副幹事は /events/:id を描画できる", async () => {
+    asStaff();
+    const router = await createTestRouter();
+    await router.push("/events/abc");
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe("events-detail");
+  });
+
+  it("ログイン済み副幹事が /login に来たら /events へ", async () => {
+    asStaff();
+    const router = await createTestRouter();
+    await router.push("/login");
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe("/events");
+  });
+
+  it("副幹事が /mfa に来たら /events へ", async () => {
+    asStaff();
+    const router = await createTestRouter();
+    await router.push("/mfa");
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe("/events");
+  });
+
+  it("権限なしの一般会員はサインアウトして not-admin", async () => {
+    session.status.value = "authenticated";
+    session.aal.value = "aal2";
+    session.isAdmin.value = false;
+    session.permissions.value = new Set();
+
+    const router = await createTestRouter();
+    await router.push("/events");
+    await router.isReady();
+    expect(session.signOut).toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/login");
+    expect(router.currentRoute.value.query.reason).toBe("not-admin");
+  });
+
+  it("権限なしの一般会員は /login に留まれる (公開ルート)", async () => {
+    session.status.value = "authenticated";
+    session.aal.value = "aal2";
+    session.isAdmin.value = false;
+    session.permissions.value = new Set();
+
+    const router = await createTestRouter();
+    await router.push("/login");
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe("/login");
+  });
+
+  it("events / events-detail だけが events.read を宣言し、他の保護ルートは権限を宣言しない", async () => {
+    const { routes } = await import("./router");
+    const declared = routes
+      .filter((r) => r.meta?.permission !== undefined)
+      .map((r) => [r.name, r.meta?.permission]);
+    expect(declared).toEqual([
+      ["events", "events.read"],
+      ["events-detail", "events.read"],
+    ]);
   });
 });
