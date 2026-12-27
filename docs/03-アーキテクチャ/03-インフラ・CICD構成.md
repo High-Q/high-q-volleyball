@@ -214,6 +214,27 @@ updates:
     open-pull-requests-limit: 5
 ```
 
+### Dependabot アラートの扱い（#417 で確立）
+
+孫依存（`package.json` に直接書いていない依存）の脆弱性は、次の順で対処する。正式な決まりは `openspec/specs/monorepo-workspace/spec.md`。
+
+1. **親パッケージを同じメジャー内で更新する**: 更新で脆弱版が解決木から消えるなら、これを優先する
+2. **同じメジャー内でオーバーライドする**: ルート `package.json` の `pnpm.overrides` で修正版へ寄せる。下限は最新 advisory の修正版以上にし、メジャーは跨がない
+3. **経路を評価して dismiss する**: 1・2 のどちらでも直せない場合に限る。`pnpm why -r` で残る全経路を洗い出し、第三者の入力（外部サイトの HTML・利用者の入力など）が届く経路がなければ、`tolerable_risk` で dismiss する。届く経路が 1 つでも残るなら dismiss せず、メジャー更新か置き換えを別 Issue で扱う
+
+- 対処の前に `pnpm audit` で、Dependabot にまだ出ていない最新の advisory とも照らし合わせる（Dependabot のアラートは数日〜数週間遅れることがある）
+- 親の更新で依存木から消えたパッケージのオーバーライドは削除する
+- dismiss するときは、アラートのコメントに「残っている経路・判断理由・見直しのきっかけ」を書き、下の受容中リスク一覧にも同じ内容を載せる
+
+#### 受容中リスク一覧
+
+| パッケージ | 残っている経路 | 外部入力が届かないと判断した理由 | 見直しのきっかけ |
+|---|---|---|---|
+| domutils 3 系 | stylelint → stylelint 用 HTML 構文パーサ（postcss-html 1 系）→ htmlparser2 8 系 | `.vue` ファイルから `<style>` を取り出すときだけ使う。入力は自分たちのソースのみで、開発時と CI でしか動かない | postcss-html が domutils 4.1 以上の系統に対応したとき（postcss-html 2 系は htmlparser2 9 系 = domutils 3 系のままで未対応） |
+| minimatch 9 系 | 型チェック（vue-tsc 2 系 → @vue/language-core 2 系） | tsconfig の include パターンの照合だけに使う。入力は自分たちの設定ファイルのみ | vue-tsc を 3 系へ上げたとき（3 系は minimatch を使わない） |
+| minimatch 10 系 / glob 13 系 | テスト用 Vue 部品（@vue/test-utils）→ 整形ツール（js-beautify 2 系）→ editorconfig 3 系 / glob 13 系 | テストでスナップショットを整形するときの `.editorconfig` 読み取りとファイル検索だけに使う。入力は自分たちのリポジトリのファイルのみ | js-beautify が editorconfig 4 系（minimatch 11 系）・glob 14 系に対応したとき |
+| parse5 7 系 | テスト環境（jsdom 25 系） | テストで自分たちのコンポーネントの HTML を組み立てるときだけ使う。テストでしか動かない | jsdom を 27 系以上へ上げたとき（27 系以上は parse5 8 系） |
+
 **Secret scanning**:
 1. Settings → Security → Code security and analysis
 2. **Secret scanning** を Enable
