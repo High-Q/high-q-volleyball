@@ -6,7 +6,7 @@
 
 ## 2. 停止時間帯の判定（江東区アダプタ・TDD）
 
-- [ ] 2.1 `src/adapters/koto-sports/config.ts` に `isKotoSiteOpen(now: Date): boolean` を足す。JST の時（`Intl.DateTimeFormat` の `timeZone: "Asia/Tokyo"`・`hourCycle: "h23"`）が 6 以上なら `true`。停止時間帯の終わりの時（6）は定数にして、サイトが毎晩 0:00〜6:00 に止まることをコメントに書く。`adapters/koto-sports/index.ts` から export する。テスト（`config.spec.ts`）: UTC の Date で JST 23:59（UTC 14:59）/ 0:00（UTC 15:00）/ 5:59（UTC 20:59）/ 6:00（UTC 21:00）/ 3:30（UTC 18:30・12/27 の実例）/ 12:00
+- [x] 2.1 `src/adapters/koto-sports/config.ts` に `isKotoSiteOpen(now: Date): boolean` を足す。JST の時（`Intl.DateTimeFormat` の `timeZone: "Asia/Tokyo"`・`hourCycle: "h23"`）が 6 以上なら `true`。停止時間帯の終わりの時（6）は定数にして、サイトが毎晩 0:00〜6:00 に止まることをコメントに書く。`adapters/koto-sports/index.ts` から export する。テスト（`config.spec.ts`）: UTC の Date で JST 23:59（UTC 14:59）/ 0:00（UTC 15:00）/ 5:59（UTC 20:59）/ 6:00（UTC 21:00）/ 3:30（UTC 18:30・12/27 の実例）/ 12:00
 
 ## 3. 空き枠チェック
 
