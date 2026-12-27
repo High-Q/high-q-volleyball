@@ -10,8 +10,8 @@
 
 ## 3. 空き枠チェック
 
-- [ ] 3.1 `src/run/koto.ts` の `main` で、LINE の配信確認（`KOTO_TEST_LINE`）の分岐のあと・店とブラウザを作る前に、`isKotoSiteOpen(new Date())` が `false` なら `[court-crawler] サイト停止時間帯（JST 0:00〜6:00）のため照会しない` をログに出し、job summary に同じ旨の 1 行を出して、`flushSentry` してから正常終了する（Sentry には送らない）
-- [ ] 3.2 `.github/workflows/court-crawler-koto.yml` の schedule のコメントに「定期実行が遅れて停止時間帯に始まった場合は、ジョブの中でサイトに触らず終える（#421）」を足す（cron は変えない）
+- [x] 3.1 `src/run/koto.ts` の `main` で、LINE の配信確認（`KOTO_TEST_LINE`）の分岐のあと・店とブラウザを作る前に、`isKotoSiteOpen(new Date())` が `false` なら `[court-crawler] サイト停止時間帯（JST 0:00〜6:00）のため照会しない` をログに出し、job summary に同じ旨の 1 行を出して、`flushSentry` してから正常終了する（Sentry には送らない）
+- [x] 3.2 `.github/workflows/court-crawler-koto.yml` の schedule のコメントに「定期実行が遅れて停止時間帯に始まった場合は、ジョブの中でサイトに触らず終える（#421）」を足す（cron は変えない）
 
 ## 4. 抽選の候補通知と申込（TDD）
 
