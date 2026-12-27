@@ -12,7 +12,7 @@ const getSessionMock = vi.fn();
 const onAuthStateChangeMock = vi.fn();
 const getAalMock = vi.fn();
 const listMfaFactorsMock = vi.fn();
-const checkIsAdminMock = vi.fn();
+const fetchMyPermissionsMock = vi.fn();
 const signOutMock = vi.fn();
 
 vi.mock("../api/auth-client", () => ({
@@ -20,7 +20,7 @@ vi.mock("../api/auth-client", () => ({
   onAuthStateChange: (cb: unknown) => onAuthStateChangeMock(cb),
   getAal: () => getAalMock(),
   listMfaFactors: () => listMfaFactorsMock(),
-  checkIsAdmin: () => checkIsAdminMock(),
+  fetchMyPermissions: () => fetchMyPermissionsMock(),
   signOut: () => signOutMock(),
 }));
 
@@ -48,7 +48,7 @@ beforeEach(() => {
   onAuthStateChangeMock.mockReturnValue({ unsubscribe: vi.fn() });
   getAalMock.mockResolvedValue({ currentLevel: "aal1", nextLevel: "aal1" });
   listMfaFactorsMock.mockResolvedValue([]);
-  checkIsAdminMock.mockResolvedValue(false);
+  fetchMyPermissionsMock.mockResolvedValue({ isAdmin: false, permissions: [] });
   signOutMock.mockResolvedValue(undefined);
 });
 
@@ -91,13 +91,13 @@ describe("useAuthSession", () => {
     expect(session.status.value).toBe("unauthenticated");
   });
 
-  it("session ありかつ aal2 なら is_admin() を呼んで authenticated", async () => {
+  it("session ありかつ aal2 なら自分の権限を取得して authenticated", async () => {
     getSessionMock.mockResolvedValue({
       user: { id: "u1", email: "owner@x" },
       access_token: "t",
     });
     getAalMock.mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2" });
-    checkIsAdminMock.mockResolvedValue(true);
+    fetchMyPermissionsMock.mockResolvedValue({ isAdmin: true, permissions: [] });
     listMfaFactorsMock.mockResolvedValue([
       { id: "f1", status: "verified" },
     ]);
@@ -105,14 +105,14 @@ describe("useAuthSession", () => {
     const session = await setupSession();
     await session.ready();
 
-    expect(checkIsAdminMock).toHaveBeenCalledTimes(1);
+    expect(fetchMyPermissionsMock).toHaveBeenCalledTimes(1);
     expect(session.status.value).toBe("authenticated");
     expect(session.aal.value).toBe("aal2");
     expect(session.isAdmin.value).toBe(true);
     expect(session.hasMfaFactor.value).toBe(true);
   });
 
-  it("aal1 のときは is_admin() を呼ばず isAdmin は null のまま", async () => {
+  it("aal1 のときは権限を取得せず isAdmin / permissions は null のまま", async () => {
     getSessionMock.mockResolvedValue({
       user: { id: "u1" },
       access_token: "t",
@@ -123,11 +123,81 @@ describe("useAuthSession", () => {
     const session = await setupSession();
     await session.ready();
 
-    expect(checkIsAdminMock).not.toHaveBeenCalled();
+    expect(fetchMyPermissionsMock).not.toHaveBeenCalled();
     expect(session.aal.value).toBe("aal1");
     expect(session.isAdmin.value).toBeNull();
+    expect(session.permissions.value).toBeNull();
     expect(session.hasMfaFactor.value).toBe(false);
     expect(session.status.value).toBe("authenticated");
+  });
+
+  it("副幹事は permissions を保持し can() で判定できる (#418)", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "s1" }, access_token: "t" });
+    getAalMock.mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2" });
+    fetchMyPermissionsMock.mockResolvedValue({
+      isAdmin: false,
+      permissions: ["events.read", "participants.read"],
+    });
+
+    const session = await setupSession();
+    await session.ready();
+
+    expect(session.isAdmin.value).toBe(false);
+    expect([...(session.permissions.value ?? [])]).toEqual([
+      "events.read",
+      "participants.read",
+    ]);
+    expect(session.can("events.read")).toBe(true);
+    expect(session.can("members.read")).toBe(false);
+    expect(session.hasAnyAccess.value).toBe(true);
+  });
+
+  it("管理者は can() が常に true", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "a1" }, access_token: "t" });
+    getAalMock.mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2" });
+    fetchMyPermissionsMock.mockResolvedValue({ isAdmin: true, permissions: [] });
+
+    const session = await setupSession();
+    await session.ready();
+
+    expect(session.can("members.contact.read")).toBe(true);
+    expect(session.hasAnyAccess.value).toBe(true);
+  });
+
+  it("権限なしの一般会員は hasAnyAccess=false", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "m1" }, access_token: "t" });
+    getAalMock.mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2" });
+    fetchMyPermissionsMock.mockResolvedValue({ isAdmin: false, permissions: [] });
+
+    const session = await setupSession();
+    await session.ready();
+
+    expect(session.can("events.read")).toBe(false);
+    expect(session.hasAnyAccess.value).toBe(false);
+  });
+
+  it("権限取得が失敗したら管理者でなく権限なしとして扱う", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "x" }, access_token: "t" });
+    getAalMock.mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2" });
+    fetchMyPermissionsMock.mockRejectedValue(new Error("network"));
+
+    const session = await setupSession();
+    await session.ready();
+
+    expect(session.isAdmin.value).toBe(false);
+    expect(session.permissions.value?.size).toBe(0);
+    expect(session.hasAnyAccess.value).toBe(false);
+  });
+
+  it("未判定 (AAL1) では can() は false", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "u" }, access_token: "t" });
+    getAalMock.mockResolvedValue({ currentLevel: "aal1", nextLevel: "aal2" });
+
+    const session = await setupSession();
+    await session.ready();
+
+    expect(session.can("events.read")).toBe(false);
+    expect(session.hasAnyAccess.value).toBe(false);
   });
 
   it("listMfaFactors の結果で hasMfaFactor が更新される (verified factor あり)", async () => {
@@ -160,7 +230,7 @@ describe("useAuthSession", () => {
       access_token: "t",
     });
     getAalMock.mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2" });
-    checkIsAdminMock.mockResolvedValue(true);
+    fetchMyPermissionsMock.mockResolvedValue({ isAdmin: true, permissions: [] });
 
     let stateCb: ((event: string, session: unknown) => void) | null = null;
     onAuthStateChangeMock.mockImplementation((cb) => {
@@ -188,7 +258,7 @@ describe("useAuthSession", () => {
       access_token: "t",
     });
     getAalMock.mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2" });
-    checkIsAdminMock.mockResolvedValue(true);
+    fetchMyPermissionsMock.mockResolvedValue({ isAdmin: true, permissions: [] });
 
     const session = await setupSession();
     await session.ready();
@@ -197,6 +267,7 @@ describe("useAuthSession", () => {
     expect(signOutMock).toHaveBeenCalledTimes(1);
     expect(session.status.value).toBe("unauthenticated");
     expect(session.isAdmin.value).toBeNull();
+    expect(session.permissions.value).toBeNull();
     expect(session.aal.value).toBe("aal1");
   });
 

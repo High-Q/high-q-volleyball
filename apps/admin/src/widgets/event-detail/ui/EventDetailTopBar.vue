@@ -15,6 +15,10 @@ import { AnnouncementDialog } from "@/features/line-announcement";
 
 const props = defineProps<{
   row: EventDetailRow;
+  /** 「編集」を出すか（events.write。#418） */
+  canEdit: boolean;
+  /** 「告知文をコピー」を出すか（announcements.copy。#418） */
+  canCopyAnnouncement: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -67,6 +71,7 @@ const subtitle = computed(
     </div>
     <div class="flex flex-wrap items-center justify-end gap-hq-2">
       <Button
+        v-if="canCopyAnnouncement"
         variant="outline"
         size="sm"
         data-testid="open-announcement-dialog"
@@ -74,10 +79,19 @@ const subtitle = computed(
       >
         告知文をコピー
       </Button>
-      <Button variant="primary" size="sm" @click="emit('clickEdit')">
+      <Button
+        v-if="canEdit"
+        variant="primary"
+        size="sm"
+        @click="emit('clickEdit')"
+      >
         編集
       </Button>
     </div>
-    <AnnouncementDialog v-model:open="announcementOpen" :event="row" />
+    <AnnouncementDialog
+      v-if="canCopyAnnouncement"
+      v-model:open="announcementOpen"
+      :event="row"
+    />
   </header>
 </template>

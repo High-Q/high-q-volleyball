@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, toRef } from "vue";
 import type { EventId, MemberId } from "@high-q/shared";
+import { useAuthSession } from "@/features/auth";
 import { useParticipantsFilter } from "@/features/participants-filter";
+import type { ParticipantAbilities } from "../model/participantAbilities";
 import { useEventParticipantsData } from "../composables/useEventParticipantsData";
 import EventParticipantsToolbar from "./EventParticipantsToolbar.vue";
 import EventParticipantsTable from "./EventParticipantsTable.vue";
@@ -21,6 +23,16 @@ const props = defineProps<{
 }>();
 
 const eventIdRef = toRef(props, "eventId");
+
+const session = useAuthSession();
+// #418 権限による出し分け（管理者は全て true）
+const abilities = computed<ParticipantAbilities>(() => ({
+  contact: session.can("members.contact.read"),
+  memberDetail: session.can("members.read"),
+  cancel: session.can("reservations.cancel"),
+  checkin: session.can("reservations.checkin"),
+  guestCount: session.can("reservations.guest_count.update"),
+}));
 
 const emit = defineEmits<{
   /**
@@ -147,6 +159,13 @@ defineExpose({
         まだ予約がありません。
       </p>
       <p
+        v-else-if="view === 'error' && data.errorCode.value === 'PERMISSION_DENIED'"
+        role="alert"
+        class="font-jp text-sm text-danger py-hq-8 text-center"
+      >
+        閲覧する権限がありません。
+      </p>
+      <p
         v-else-if="view === 'error'"
         role="alert"
         class="font-jp text-sm text-danger py-hq-8 text-center"
@@ -169,6 +188,7 @@ defineExpose({
       <EventParticipantsTable
         v-else-if="view === 'success'"
         :rows="data.data.value"
+        :abilities="abilities"
         @checkin-flip="onCheckinFlip"
         @guest-changed="onGuestChanged"
         @cancelled="onCancelled"

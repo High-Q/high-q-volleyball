@@ -4,16 +4,25 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 // ref を vi.hoisted 内で使うと import 前初期化で落ちるため、mock state は
 // プレーンな mutable オブジェクトで保持し、factory 内で computed にラップする。
-const { signOutMock, state } = vi.hoisted(() => ({
+const { signOutMock, pendingCountMock, state } = vi.hoisted(() => ({
   signOutMock: vi.fn().mockResolvedValue(undefined),
-  state: { email: "owner@high-q.club", pending: 0 },
+  pendingCountMock: vi.fn(),
+  state: {
+    email: "owner@high-q.club",
+    pending: 0,
+    isAdmin: true as boolean | null,
+    permissions: new Set<string>() as ReadonlySet<string> | null,
+  },
 }));
 
-vi.mock("@/features/auth", async () => {
+vi.mock("@/features/auth", async (importOriginal) => {
   const { computed } = await import("vue");
   return {
+    ...(await importOriginal<typeof import("@/features/auth")>()),
     useAuthSession: () => ({
       session: computed(() => ({ user: { email: state.email } })),
+      isAdmin: computed(() => state.isAdmin),
+      permissions: computed(() => state.permissions),
       signOut: signOutMock,
     }),
   };
@@ -22,7 +31,10 @@ vi.mock("@/features/auth", async () => {
 vi.mock("@/features/identity-document-pending-badge", async () => {
   const { computed } = await import("vue");
   return {
-    usePendingCount: () => ({ count: computed(() => state.pending) }),
+    usePendingCount: () => {
+      pendingCountMock();
+      return { count: computed(() => state.pending) };
+    },
     PendingCountBadge: {
       props: ["count"],
       template:
@@ -74,8 +86,11 @@ async function mountNav() {
 
 beforeEach(() => {
   signOutMock.mockClear();
+  pendingCountMock.mockClear();
   state.email = "owner@high-q.club";
   state.pending = 0;
+  state.isAdmin = true;
+  state.permissions = new Set();
 });
 
 describe("SidebarNavContent", () => {
@@ -152,5 +167,31 @@ describe("SidebarNavContent", () => {
     const w = await mountNav();
     await w.findAll("a")[1]!.trigger("click");
     expect(w.emitted("navigate")).toBeTruthy();
+  });
+
+  it("管理者は本人確認書類の pending 件数を取得する (#418)", async () => {
+    router.push("/");
+    await mountNav();
+    expect(pendingCountMock).toHaveBeenCalled();
+  });
+
+  it("副幹事はイベントだけが表示され、ログアウトは常に表示される (#418)", async () => {
+    state.isAdmin = false;
+    state.permissions = new Set(["events.read", "participants.read"]);
+    router.push("/events");
+    const w = await mountNav();
+    const labels = w
+      .findAll("nav[aria-label='メインナビゲーション'] a")
+      .map((a) => a.text());
+    expect(labels).toEqual(["イベント"]);
+    expect(w.text()).toContain("ログアウト");
+  });
+
+  it("副幹事は本人確認書類の pending 件数を問い合わせない (#418)", async () => {
+    state.isAdmin = false;
+    state.permissions = new Set(["events.read"]);
+    router.push("/events");
+    await mountNav();
+    expect(pendingCountMock).not.toHaveBeenCalled();
   });
 });

@@ -20,7 +20,11 @@ import LoginPage from "@/pages/LoginPage.vue";
 import AuthCallbackPage from "@/pages/AuthCallbackPage.vue";
 import MfaChallengePage from "@/pages/MfaChallengePage.vue";
 import MfaSetupPage from "@/pages/MfaSetupPage.vue";
-import { useAuthSession } from "@/features/auth";
+import {
+  canAccessRoute,
+  resolveHomeRouteName,
+  useAuthSession,
+} from "@/features/auth";
 
 /**
  * apps/admin のルート定義 + auth guard。
@@ -29,6 +33,10 @@ import { useAuthSession } from "@/features/auth";
  *   openspec/changes/admin-login-magic-link/specs/app-routing/spec.md
  *   openspec/changes/admin-login-magic-link/design.md (D4, D8)
  *   openspec/changes/admin-events-list-screen/specs/app-routing/spec.md
+ *   openspec/changes/admin-staff-role/specs/app-routing/spec.md (#418 権限ベース)
+ *
+ * meta.permission を宣言したルートだけが管理者以外に開く。宣言の無い保護ルートは
+ * 管理者専用（fail-closed）。
  */
 const routes: RouteRecordRaw[] = [
   // #149 admin の `/` は dashboard 画面 (従来の /events redirect を廃止)
@@ -43,7 +51,7 @@ const routes: RouteRecordRaw[] = [
     path: "/events",
     name: "events",
     component: EventsListPage,
-    meta: { title: "イベント" },
+    meta: { title: "イベント", permission: "events.read" },
   },
   {
     path: "/events/new",
@@ -61,7 +69,7 @@ const routes: RouteRecordRaw[] = [
     path: "/events/:id",
     name: "events-detail",
     component: EventDetailPage,
-    meta: { title: "イベント詳細" },
+    meta: { title: "イベント詳細", permission: "events.read" },
   },
   // #150 admin members list screen
   {
@@ -138,19 +146,19 @@ export function registerAuthGuard(router: Router): void {
       const isPublic = to.meta?.public === true;
       const authed = session.status.value === "authenticated";
       const aal = session.aal.value;
-      const admin = session.isAdmin.value;
       const hasFactor = session.hasMfaFactor.value;
+      const access = {
+        isAdmin: session.isAdmin.value,
+        permissions: session.permissions.value,
+      };
+      // 権限から決まる着地先（管理者 → dashboard / events.read → events）
+      const home = resolveHomeRouteName(access);
 
       // 公開ルート
       if (isPublic) {
-        if (
-          to.name === "login" &&
-          authed &&
-          aal === "aal2" &&
-          admin === true
-        ) {
-          // #149 ログイン済み admin の着地先は dashboard
-          return { name: "dashboard" };
+        if (to.name === "login" && authed && aal === "aal2" && home !== null) {
+          // #149 / #418 ログイン済みの着地先へ
+          return { name: home };
         }
         return true;
       }
@@ -168,15 +176,20 @@ export function registerAuthGuard(router: Router): void {
         return hasFactor ? { name: "mfa" } : { name: "mfa-setup" };
       }
 
-      // AAL2 + 非 admin
-      if (admin !== true) {
+      // AAL2 + 入れる画面が 1 つも無い（管理者でも無く権限も無い）
+      if (home === null) {
         await session.signOut();
         return { name: "login", query: { reason: "not-admin" } };
       }
 
-      // AAL2 + admin が /mfa, /mfa/setup へ来たら dashboard (#149)
+      // AAL2 で /mfa, /mfa/setup へ来たら着地先へ (#149)
       if (to.name === "mfa" || to.name === "mfa-setup") {
-        return { name: "dashboard" };
+        return { name: home };
+      }
+
+      // AAL2 で入れないルート（管理者専用 / 権限なし）はサインアウトせず着地先へ (#418)
+      if (!canAccessRoute(to.meta, access)) {
+        return { name: home };
       }
 
       return true;

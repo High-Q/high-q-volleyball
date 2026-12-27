@@ -85,6 +85,8 @@ beforeEach(() => {
   useAuthSessionMock.mockReturnValue({
     signOut: signOutMock,
     session: { value: null },
+    // 既定は管理者（全権限）
+    can: () => true,
   });
   fetchMemberListRowByIdMock.mockResolvedValue({ ok: true, value: null });
   fetchMemberHistoryMock.mockResolvedValue({ ok: true, value: [] });
@@ -217,4 +219,29 @@ describe("EventDetailPage", () => {
     expect(router.currentRoute.value.query.detail).toBeUndefined();
   });
 
+});
+
+describe("EventDetailPage — 副幹事 (#418)", () => {
+  it("members.read が無ければ `?detail=<id>` を直打ちしても MemberDetailSheet を組み込まない", async () => {
+    useAuthSessionMock.mockReturnValue({
+      signOut: signOutMock,
+      session: { value: null },
+      can: (p: string) => p === "events.read" || p === "participants.read",
+    });
+    getEventDetailMock.mockResolvedValue({
+      ok: false,
+      error: { code: "EVENT_NOT_FOUND", message: "" },
+    });
+    getEventParticipantsMock.mockResolvedValue({ ok: true, value: [] });
+    const router = buildRouter();
+    const memberId = "77777777-7777-7777-7777-777777777777";
+    await router.push(`/events/${EVENT_ID}?detail=${memberId}`);
+    wrapper = mount(EventDetailPage, {
+      global: { plugins: [router] },
+    });
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: "MemberDetailSheet" }).exists()).toBe(false);
+    expect(fetchMemberListRowByIdMock).not.toHaveBeenCalled();
+  });
 });

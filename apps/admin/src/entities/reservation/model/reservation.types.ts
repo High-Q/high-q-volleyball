@@ -21,7 +21,11 @@ export interface ParticipantRow {
   event_id: EventId;
   member_id: MemberId;
   display_name: string;
-  email: string;
+  /**
+   * 会員のメール。members.contact.read を持たない利用者（副幹事）と
+   * 退会済み会員では null（#418）。
+   */
+  email: string | null;
   experience_level: ExperienceLevel;
   guest_count: number;
   status: ReservationStatus;

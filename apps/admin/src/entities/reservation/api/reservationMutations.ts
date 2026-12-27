@@ -6,13 +6,15 @@ import { triggerWaitlistPromotion } from "@/shared/api/waitlist-promotion";
 /**
  * reservations への mutation API layer。
  *
- * - toggleCheckin: status + checked_in_at を WHERE 句条件付きで同時 UPDATE
- *   多重 UPDATE 防御（D3）
+ * - toggleCheckin / updateGuestCount: #418 以降は権限つき関数
+ *   （admin_set_reservation_checkin / admin_set_reservation_guest_count）を呼ぶ。
+ *   更新する列は関数側で絞られ、条件付き UPDATE で多重操作を防ぐ（D3）
  * - cancelByAdmin: status='cancelled' UPDATE。cancelled_at は既存トリガーで自動設定
  *
  * 関連:
  *   openspec/changes/admin-event-detail-screen/specs/admin-event-detail/spec.md
  *   openspec/changes/admin-event-detail-screen/design.md (D3, D4)
+ *   openspec/changes/admin-staff-role/specs/role-permissions/spec.md
  */
 
 export type MutationErrorCode =
@@ -34,37 +36,26 @@ function classifyError(error: { code?: string; message: string }): MutationError
 }
 
 /**
- * チェックイン状態をトグル。
+ * チェックイン状態をトグル（権限 reservations.checkin）。
  *
  * - `currentCheckedIn = false` → 未→済: status='attended', checked_in_at=now()
- *   WHERE: status='reserved' AND checked_in_at IS NULL（多重 UPDATE 防御）
+ *   対象は status='reserved' AND checked_in_at IS NULL の行のみ（多重 UPDATE 防御）
  * - `currentCheckedIn = true` → 済→未: status='reserved', checked_in_at=null
- *   WHERE: status='attended'
+ *   対象は status='attended' の行のみ
  *
- * WHERE 句条件不一致で 0 行更新となった場合は `ALREADY_UPDATED`（他タブ操作 / 状態不整合）
+ * 関数は更新件数を返す。0 件は `ALREADY_UPDATED`（他タブ操作 / 状態不整合）
  */
 export async function toggleCheckin(
   reservationId: ReservationId,
   currentCheckedIn: boolean,
 ): Promise<Result<void, MutationError>> {
   const supabase = getSupabase();
-  const idStr = reservationId as unknown as string;
 
   try {
-    const builder = supabase
-      .from("reservations")
-      .update(
-        currentCheckedIn
-          ? { status: "reserved", checked_in_at: null }
-          : { status: "attended", checked_in_at: new Date().toISOString() },
-      )
-      .eq("id", idStr);
-
-    const filteredBuilder = currentCheckedIn
-      ? builder.eq("status", "attended")
-      : builder.eq("status", "reserved").is("checked_in_at", null);
-
-    const { error, data } = await filteredBuilder.select("id");
+    const { data, error } = await supabase.rpc("admin_set_reservation_checkin", {
+      p_reservation_id: reservationId as unknown as string,
+      p_checked_in: !currentCheckedIn,
+    });
 
     if (error) {
       return err({
@@ -73,7 +64,7 @@ export async function toggleCheckin(
       });
     }
 
-    if (!data || data.length === 0) {
+    if (data !== 1) {
       return err({
         code: "ALREADY_UPDATED",
         message: `reservation ${reservationId} was already in target state`,
@@ -93,8 +84,8 @@ export async function toggleCheckin(
 /**
  * admin による同伴者数の更新。
  *
- * `reservations.guest_count` を 0〜5 の範囲で UPDATE。CHECK 制約 (>= 0 AND <= 5)
- * で範囲外は DB 側で弾かれる。RLS は admin の全件 UPDATE 権限の範囲内。
+ * `reservations.guest_count` を 0〜5 の範囲で更新（権限 reservations.guest_count.update）。
+ * CHECK 制約 (>= 0 AND <= 5) で範囲外は DB 側でも弾かれる。
  */
 export async function updateGuestCount(
   reservationId: ReservationId,
@@ -107,13 +98,12 @@ export async function updateGuestCount(
     });
   }
   const supabase = getSupabase();
-  const idStr = reservationId as unknown as string;
 
   try {
-    const { error } = await supabase
-      .from("reservations")
-      .update({ guest_count: nextCount })
-      .eq("id", idStr);
+    const { error } = await supabase.rpc("admin_set_reservation_guest_count", {
+      p_reservation_id: reservationId as unknown as string,
+      p_guest_count: nextCount,
+    });
 
     if (error) {
       return err({

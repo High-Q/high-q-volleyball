@@ -229,6 +229,13 @@ function onRowKeyDown(memberId: string, event: KeyboardEvent): void {
               {{ row.__initial }}
             </span>
             <span class="font-medium">{{ row.display_name }}</span>
+            <!-- #418 運営ロール（副幹事等）。管理画面の権限を誰に渡しているかを一覧で把握する -->
+            <Badge
+              v-for="roleName in row.role_names"
+              :key="roleName"
+              tone="accent"
+              data-testid="role-badge"
+            >{{ roleName }}</Badge>
             <Badge
               v-if="row.correction_request_count > 0"
               tone="warn"
@@ -302,6 +309,12 @@ function onRowKeyDown(memberId: string, event: KeyboardEvent): void {
         <span class="font-jp text-base font-medium text-ink">{{
           row.display_name
         }}</span>
+        <Badge
+          v-for="roleName in row.role_names"
+          :key="roleName"
+          tone="accent"
+          >{{ roleName }}</Badge
+        >
         <Badge v-if="row.correction_request_count > 0" tone="warn"
           >修正依頼 {{ row.correction_request_count }}</Badge
         >

@@ -25,7 +25,7 @@ const EVENT_ID = "00000000-0000-0000-0000-000000000001" as unknown as EventId;
 function makeRow(overrides: Partial<{
   reservation_id: string;
   display_name: string;
-  email: string;
+  email: string | null;
   experience_level: "beginner" | "intermediate" | "experienced";
   checked_in_at: string | null;
   is_first_time: boolean;
@@ -36,7 +36,7 @@ function makeRow(overrides: Partial<{
     event_id: EVENT_ID,
     member_id: "m1",
     display_name: "田中 美咲",
-    email: "tanaka@example.com",
+    email: "tanaka@example.com" as string | null,
     experience_level: "beginner" as const,
     guest_count: 0,
     status: "reserved" as const,
@@ -260,6 +260,16 @@ describe("useEventParticipantsData — filter 適用", () => {
     // 短絡評価により null は検索対象外（display_name / email にも該当しないクエリ）
     const { composable } = await setup(nullOnlyRows, "q=zzzzzz");
     expect(composable.data.value).toHaveLength(0);
+  });
+
+  it("email が null（副幹事・退会済み）の行でも検索が落ちず、氏名で絞り込める (#418)", async () => {
+    const staffRows = [
+      makeRow({ reservation_id: "rA", display_name: "山田 太郎", email: null }),
+      makeRow({ reservation_id: "rB", display_name: "鈴木 一郎", email: null }),
+    ];
+    const { composable } = await setup(staffRows, "q=山田");
+    expect(composable.data.value).toHaveLength(1);
+    expect(composable.data.value[0]!.reservation_id).toBe("rA");
   });
 
   it("rawData は filter で変化しない（StatCard 集計用）", async () => {

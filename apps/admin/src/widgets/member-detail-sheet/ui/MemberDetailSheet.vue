@@ -13,6 +13,7 @@ import { Skeleton } from "@/shared/ui";
 import { AdminNoteEditForm } from "@/features/member-admin-note-edit";
 import { MemberWithdrawalDialog } from "@/features/member-withdrawal";
 import { CorrectionRequestSection } from "@/features/correction-request";
+import { MemberRoleSection } from "@/features/member-role-assign";
 import { useAuthSession } from "@/features/auth";
 import type { MemberId } from "@high-q/shared";
 import {
@@ -38,6 +39,7 @@ import MemberHistoryTable from "./MemberHistoryTable.vue";
  *   openspec/changes/admin-members-list-screen/specs/admin-members-list/spec.md
  *   openspec/changes/admin-members-list-screen/design.md (D6, D7)
  *   openspec/changes/link-event-participants-to-member-detail/design.md (D2)
+ *   openspec/changes/admin-staff-role/specs/admin-members-list/spec.md (#418 運営ロール)
  */
 
 const props = defineProps<{
@@ -51,6 +53,8 @@ const emit = defineEmits<{
   withdrawn: [memberId: string];
   /** #296 修正依頼の件数変化時に発火。Page から一覧 widget のバッジを更新するため。 */
   correctionChanged: [memberId: string, count: number];
+  /** #418 運営ロールの任命・解除時に発火。Page から一覧のロールバッジを更新するため。 */
+  roleChanged: [memberId: string];
 }>();
 
 const sheet = useMemberDetailSheet(props.source);
@@ -60,6 +64,15 @@ const adminMemberId = computed<MemberId | null>(() => {
   const uid = authSession.session.value?.user?.id ?? null;
   return uid === null ? null : (uid as unknown as MemberId);
 });
+
+// #418 運営ロールの任命・解除は roles.assign を持つ利用者（管理者）だけ
+const canAssignRoles = computed<boolean>(() => authSession.can("roles.assign"));
+
+function onRoleChanged(): void {
+  if (sheet.member.value) {
+    emit("roleChanged", sheet.member.value.id as unknown as string);
+  }
+}
 
 function onCorrectionChanged(count: number): void {
   if (sheet.member.value) {
@@ -200,6 +213,15 @@ function onWithdrawn(): void {
               :member-id="sheet.member.value.id"
               :admin-member-id="adminMemberId"
               @changed="onCorrectionChanged"
+            />
+
+            <MemberRoleSection
+              v-if="canAssignRoles"
+              :key="`role-${sheet.member.value.id}`"
+              :member-id="sheet.member.value.id"
+              :member-name="sheet.member.value.display_name"
+              :admin-member-id="adminMemberId"
+              @role-changed="onRoleChanged"
             />
 
             <section

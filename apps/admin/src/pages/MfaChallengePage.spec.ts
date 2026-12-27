@@ -19,14 +19,24 @@ const challenge = {
   reset: resetMock,
 };
 
-vi.mock("@/features/auth", () => ({
+const authSession = {
+  isAdmin: ref<boolean | null>(true),
+  permissions: ref<ReadonlySet<string> | null>(new Set()),
+  signOut: vi.fn().mockResolvedValue(undefined),
+};
+
+vi.mock("@/features/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/auth")>()),
   useMfaChallenge: () => challenge,
+  useAuthSession: () => authSession,
 }));
 
 let router: Router;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  authSession.isAdmin.value = true;
+  authSession.permissions.value = new Set();
   challenge.status.value = "idle";
   challenge.error.value = null;
   challenge.factorId.value = "";
@@ -39,6 +49,7 @@ beforeEach(() => {
     routes: [
       { path: "/", name: "dashboard", component: { template: "<div/>" } },
       { path: "/events", name: "events", component: { template: "<div/>" } },
+      { path: "/login", name: "login", component: { template: "<div/>" } },
       {
         path: "/mfa/setup",
         name: "mfa-setup",
@@ -93,6 +104,24 @@ describe("MfaChallengePage", () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.find("button[type=submit]").attributes("disabled")).toBeDefined();
+  });
+
+  it("Success 状態で副幹事は /events に遷移する (#418)", async () => {
+    authSession.isAdmin.value = false;
+    authSession.permissions.value = new Set(["events.read"]);
+    challenge.status.value = "success";
+    await mountAt();
+    expect(router.currentRoute.value.path).toBe("/events");
+  });
+
+  it("Success 状態で権限なしはサインアウトして not-admin (#418)", async () => {
+    authSession.isAdmin.value = false;
+    authSession.permissions.value = new Set();
+    challenge.status.value = "success";
+    await mountAt();
+    expect(authSession.signOut).toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/login");
+    expect(router.currentRoute.value.query.reason).toBe("not-admin");
   });
 
   it("Success 状態で / (dashboard) に遷移", async () => {

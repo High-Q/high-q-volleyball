@@ -10,6 +10,9 @@ export type {
   MemberExportRow,
   MemberHistoryRow,
   MemberSummary,
+  RoleId,
+  RoleKey,
+  AssignableRole,
 } from "./model/member.types";
 export { EXPERIENCE_LABEL } from "./model/member.types";
 
@@ -32,3 +35,13 @@ export {
   type FetchError,
   type FetchErrorCode,
 } from "./api/member-client";
+
+export {
+  fetchAssignableRoles,
+  fetchMemberRoleState,
+  assignMemberRole,
+  revokeMemberRole,
+  type RoleError,
+  type RoleErrorCode,
+  type MemberRoleState,
+} from "./api/member-role-client";

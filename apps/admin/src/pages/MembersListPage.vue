@@ -36,6 +36,11 @@ function onMemoSaved(memberId: string, note: string | null): void {
   listRef.value?.patchAdminNote(memberId, note);
 }
 
+function onMemberRoleChanged(): void {
+  // #418 任命・解除後に一覧を取り直してロールバッジを更新する
+  void listRef.value?.refetch();
+}
+
 function onMemberWithdrawn(): void {
   // 削除後に一覧 + summary を refetch。当該行は消える。
   void listRef.value?.refetch();
@@ -65,6 +70,10 @@ function onMemberWithdrawn(): void {
       <MembersListWidget ref="listRef" />
     </div>
 
-    <MemberDetailSheet @saved="onMemoSaved" @withdrawn="onMemberWithdrawn" />
+    <MemberDetailSheet
+      @saved="onMemoSaved"
+      @withdrawn="onMemberWithdrawn"
+      @role-changed="onMemberRoleChanged"
+    />
   </div>
 </template>

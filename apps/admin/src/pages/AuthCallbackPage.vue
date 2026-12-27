@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { useAuthSession } from "@/features/auth";
+import { navigateHome, useAuthSession } from "@/features/auth";
 
 /**
  * マジックリンクの戻り先。
@@ -11,6 +11,7 @@ import { useAuthSession } from "@/features/auth";
  * 関連:
  *   openspec/changes/admin-login-magic-link/specs/admin-auth/spec.md
  *   openspec/changes/admin-login-magic-link/design.md (D5)
+ *   openspec/changes/admin-staff-role/specs/admin-auth/spec.md (#418 着地先)
  */
 const router = useRouter();
 const session = useAuthSession();
@@ -27,15 +28,8 @@ onMounted(async () => {
   }
 
   if (session.aal.value === "aal2") {
-    if (session.isAdmin.value === true) {
-      void router.replace({ name: "dashboard" });
-    } else {
-      await session.signOut();
-      void router.replace({
-        name: "login",
-        query: { reason: "not-admin" },
-      });
-    }
+    // 権限から決まる着地先へ。入れる画面が無ければサインアウト → not-admin
+    await navigateHome(router, session);
     return;
   }
 

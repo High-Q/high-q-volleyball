@@ -34,6 +34,8 @@ const props = defineProps<{
   dir: SortDir;
   /** 現在時刻（テスト容易性のため注入可能） */
   now?: Date;
+  /** 「編集」「複製」と操作列を出すか（events.write。#418） */
+  canEdit: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -128,7 +130,7 @@ function onHeaderKeyDown(col: SortKey, event: KeyboardEvent): void {
         >
           ステータス
         </TableHead>
-        <TableHead class="text-right">操作</TableHead>
+        <TableHead v-if="canEdit" class="text-right">操作</TableHead>
       </TableRow>
     </TableHeader>
     <TableBody>
@@ -179,7 +181,7 @@ function onHeaderKeyDown(col: SortKey, event: KeyboardEvent): void {
             {{ STATUS_LABEL[row.__display] }}
           </Badge>
         </TableCell>
-        <TableCell class="relative text-right whitespace-nowrap">
+        <TableCell v-if="canEdit" class="relative text-right whitespace-nowrap">
           <span class="inline-flex items-center gap-hq-3">
             <router-link
               :to="`/events/${row.id}/edit`"
@@ -242,6 +244,7 @@ function onHeaderKeyDown(col: SortKey, event: KeyboardEvent): void {
         >
       </div>
       <div
+        v-if="canEdit"
         class="mt-hq-3 flex items-center gap-hq-4 border-t border-hairline-soft pt-hq-3"
       >
         <router-link

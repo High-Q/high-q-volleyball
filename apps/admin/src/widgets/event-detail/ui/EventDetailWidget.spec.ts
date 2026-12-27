@@ -8,6 +8,17 @@ const { getEventDetailMock, getEventParticipantsMock } = vi.hoisted(() => ({
   getEventParticipantsMock: vi.fn(),
 }));
 
+const authState = vi.hoisted(() => ({
+  isAdmin: true,
+  permissions: new Set<string>(),
+}));
+vi.mock("@/features/auth", () => ({
+  useAuthSession: () => ({
+    can: (p: string) => authState.isAdmin || authState.permissions.has(p),
+    session: { value: { user: { id: "u1" } } },
+  }),
+}));
+
 vi.mock("@/entities/event-detail", () => ({
   getEventDetail: getEventDetailMock,
 }));
@@ -60,6 +71,8 @@ let wrapper: VueWrapper | null = null;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  authState.isAdmin = true;
+  authState.permissions = new Set();
 });
 
 afterEach(() => {
@@ -304,5 +317,48 @@ describe("EventDetailWidget — 告知文をコピー CTA (#386)", () => {
     expect(
       document.querySelector('[data-testid="announcement-preview"]')?.textContent,
     ).toBe("ゆる練 vol.42");
+  });
+});
+
+describe("EventDetailWidget — 副幹事の TopBar (#418)", () => {
+  it("events.write / announcements.copy を持たないと「編集」「告知文をコピー」を描画しない", async () => {
+    authState.isAdmin = false;
+    authState.permissions = new Set(["events.read", "participants.read"]);
+    getEventDetailMock.mockResolvedValue({
+      ok: true,
+      value: {
+        id: EVENT_ID,
+        name: "ゆる練",
+        start_at: "2026-11-14T09:00:00Z",
+        end_at: "2026-11-14T11:00:00Z",
+        venue_name: "有明会場",
+        capacity: null,
+        reserved_count: 0,
+        checked_in_count: 0,
+        first_time_count: 0,
+        waitlist_count: 0,
+        description: null,
+        venue_id: "v",
+        fee: 1000,
+        visibility: "published",
+        status: "scheduled",
+        cancel_deadline: null,
+        vol: 42,
+        created_at: "x",
+        updated_at: "x",
+      },
+    });
+    getEventParticipantsMock.mockResolvedValue({ ok: true, value: [] });
+    const router = buildRouter();
+    await router.push("/events/test");
+    wrapper = mount(EventDetailWidget, {
+      props: { eventId: EVENT_ID },
+      global: { plugins: [router] },
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("ゆる練");
+    expect(wrapper.find('[data-testid="open-announcement-dialog"]').exists()).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text() === "編集")).toBe(false);
   });
 });

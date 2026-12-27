@@ -17,6 +17,18 @@ export { useSendMagicLink } from "./composables/useSendMagicLink";
 export { useMfaEnrollment } from "./composables/useMfaEnrollment";
 export { useMfaChallenge } from "./composables/useMfaChallenge";
 export { useIdleTimeout } from "./composables/useIdleTimeout";
+export {
+  PERMISSIONS,
+  isPermission,
+  type Permission,
+} from "./model/permissions";
+export {
+  resolveHomeRouteName,
+  type HomeRouteName,
+  type AccessState,
+} from "./model/homeRoute";
+export { navigateHome } from "./model/navigateHome";
+export { canAccessRoute, type RouteAccessMeta } from "./model/routeAccess";
 export type {
   AuthStatus,
   AuthError,

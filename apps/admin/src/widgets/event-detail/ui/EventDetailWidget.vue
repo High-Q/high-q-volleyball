@@ -5,6 +5,7 @@ import { RemainBar } from "@high-q/ui";
 import type { EventId, MemberId } from "@high-q/shared";
 import { EventParticipantsWidget } from "@/widgets/event-participants";
 import { useEventDetailData } from "../composables/useEventDetailData";
+import { useAuthSession } from "@/features/auth";
 import EventDetailTopBar from "./EventDetailTopBar.vue";
 import EventStatCards from "./EventStatCards.vue";
 import EventDetailTabs from "./EventDetailTabs.vue";
@@ -34,6 +35,12 @@ const emit = defineEmits<{
 }>();
 
 const router = useRouter();
+const session = useAuthSession();
+// #418 TopBar の出し分け（管理者は全て true）
+const canEdit = computed<boolean>(() => session.can("events.write"));
+const canCopyAnnouncement = computed<boolean>(() =>
+  session.can("announcements.copy"),
+);
 
 const eventIdRef = toRef(props, "eventId");
 
@@ -136,7 +143,12 @@ function onMutationSettled(): void {
     />
 
     <template v-else-if="view === 'success' && detail.data.value !== null">
-      <EventDetailTopBar :row="detail.data.value" @click-edit="onClickEdit" />
+      <EventDetailTopBar
+        :row="detail.data.value"
+        :can-edit="canEdit"
+        :can-copy-announcement="canCopyAnnouncement"
+        @click-edit="onClickEdit"
+      />
 
       <div class="px-hq-8 pt-hq-5">
         <EventStatCards :row="detail.data.value" />

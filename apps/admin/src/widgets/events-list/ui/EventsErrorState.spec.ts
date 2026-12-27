@@ -30,7 +30,7 @@ describe("EventsErrorState", () => {
     const wrapper = mount(EventsErrorState, {
       props: { errorCode: "PERMISSION_DENIED" },
     });
-    expect(wrapper.text()).toContain("アクセス権限がありません");
+    expect(wrapper.text()).toContain("閲覧する権限がありません。");
   });
 
   it("再試行ボタン押下で retry emit", async () => {

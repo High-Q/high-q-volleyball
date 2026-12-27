@@ -34,8 +34,9 @@ function makeBuilder() {
 
 let currentBuilder = makeBuilder();
 const fromMock = vi.fn();
+const rpcMock = vi.fn();
 
-const supabaseClient = { from: fromMock };
+const supabaseClient = { from: fromMock, rpc: rpcMock };
 
 vi.mock("@/shared/api/supabase", () => ({
   getSupabase: () => supabaseClient,
@@ -51,6 +52,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   currentBuilder = makeBuilder();
   fromMock.mockReturnValue(currentBuilder);
+  rpcMock.mockResolvedValue({ data: 1, error: null });
   builderResult.error = null;
   builderResult.data = [{ id: "x" }];
   updatePayload = null;
@@ -60,63 +62,33 @@ beforeEach(() => {
 
 const RID = "00000000-0000-0000-0000-00000000a001" as unknown as ReservationId;
 
-describe("toggleCheckin", () => {
-  describe("未 → 済", () => {
-    it("status=attended + checked_in_at=now() で UPDATE する", async () => {
-      const { toggleCheckin } = await import("./reservationMutations");
+describe("toggleCheckin (#418 権限つき関数)", () => {
+  it("未 → 済: admin_set_reservation_checkin を p_checked_in=true で呼ぶ", async () => {
+    const { toggleCheckin } = await import("./reservationMutations");
 
-      await toggleCheckin(RID, false);
+    const result = await toggleCheckin(RID, false);
 
-      expect(updatePayload).not.toBeNull();
-      expect(updatePayload!.status).toBe("attended");
-      expect(updatePayload!.checked_in_at).toMatch(
-        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/,
-      );
+    expect(rpcMock).toHaveBeenCalledWith("admin_set_reservation_checkin", {
+      p_reservation_id: RID,
+      p_checked_in: true,
     });
+    expect(fromMock).not.toHaveBeenCalled();
+    expect(result.ok).toBe(true);
+  });
 
-    it("WHERE 句に status='reserved' AND checked_in_at IS NULL を含める", async () => {
-      const { toggleCheckin } = await import("./reservationMutations");
+  it("済 → 未: admin_set_reservation_checkin を p_checked_in=false で呼ぶ", async () => {
+    const { toggleCheckin } = await import("./reservationMutations");
 
-      await toggleCheckin(RID, false);
+    await toggleCheckin(RID, true);
 
-      expect(eqCalls).toContainEqual(["id", RID]);
-      expect(eqCalls).toContainEqual(["status", "reserved"]);
-      expect(isCalls).toContainEqual(["checked_in_at", null]);
-    });
-
-    it("成功時に ok を返す", async () => {
-      const { toggleCheckin } = await import("./reservationMutations");
-
-      const result = await toggleCheckin(RID, false);
-
-      expect(result.ok).toBe(true);
+    expect(rpcMock).toHaveBeenCalledWith("admin_set_reservation_checkin", {
+      p_reservation_id: RID,
+      p_checked_in: false,
     });
   });
 
-  describe("済 → 未", () => {
-    it("status=reserved + checked_in_at=null で UPDATE する", async () => {
-      const { toggleCheckin } = await import("./reservationMutations");
-
-      await toggleCheckin(RID, true);
-
-      expect(updatePayload).not.toBeNull();
-      expect(updatePayload!.status).toBe("reserved");
-      expect(updatePayload!.checked_in_at).toBeNull();
-    });
-
-    it("WHERE 句に status='attended' を含める", async () => {
-      const { toggleCheckin } = await import("./reservationMutations");
-
-      await toggleCheckin(RID, true);
-
-      expect(eqCalls).toContainEqual(["id", RID]);
-      expect(eqCalls).toContainEqual(["status", "attended"]);
-      expect(isCalls).toEqual([]);
-    });
-  });
-
-  it("WHERE 条件不一致 (count=0) で ALREADY_UPDATED を返す", async () => {
-    builderResult.data = [];
+  it("更新件数 0 (条件不一致) で ALREADY_UPDATED を返す", async () => {
+    rpcMock.mockResolvedValue({ data: 0, error: null });
     const { toggleCheckin } = await import("./reservationMutations");
 
     const result = await toggleCheckin(RID, false);
@@ -128,7 +100,7 @@ describe("toggleCheckin", () => {
   });
 
   it("network error で NETWORK_ERROR を返す", async () => {
-    fromMock.mockImplementationOnce(() => {
+    rpcMock.mockImplementationOnce(() => {
       throw new TypeError("Failed to fetch");
     });
     const { toggleCheckin } = await import("./reservationMutations");
@@ -141,8 +113,11 @@ describe("toggleCheckin", () => {
     }
   });
 
-  it("RLS 拒否で PERMISSION_DENIED を返す", async () => {
-    builderResult.error = { code: "42501", message: "permission denied" };
+  it("権限エラー (42501) で PERMISSION_DENIED を返す", async () => {
+    rpcMock.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "permission denied: reservations.checkin" },
+    });
     const { toggleCheckin } = await import("./reservationMutations");
 
     const result = await toggleCheckin(RID, false);
@@ -154,29 +129,29 @@ describe("toggleCheckin", () => {
   });
 });
 
-describe("updateGuestCount", () => {
-  it("guest_count を nextCount で UPDATE する", async () => {
-    const eqMock = vi.fn().mockImplementation(async () => ({ error: null }));
-    const updateMock = vi.fn().mockReturnValue({ eq: eqMock });
-    fromMock.mockReturnValueOnce({ update: updateMock });
+describe("updateGuestCount (#418 権限つき関数)", () => {
+  it("admin_set_reservation_guest_count を nextCount で呼ぶ", async () => {
     const { updateGuestCount } = await import("./reservationMutations");
 
     const result = await updateGuestCount(RID, 2);
 
-    expect(updateMock).toHaveBeenCalledWith({ guest_count: 2 });
-    expect(eqMock).toHaveBeenCalledWith("id", RID);
+    expect(rpcMock).toHaveBeenCalledWith("admin_set_reservation_guest_count", {
+      p_reservation_id: RID,
+      p_guest_count: 2,
+    });
+    expect(fromMock).not.toHaveBeenCalled();
     expect(result.ok).toBe(true);
   });
 
-  it("nextCount=0 でも UPDATE する", async () => {
-    const eqMock = vi.fn().mockImplementation(async () => ({ error: null }));
-    const updateMock = vi.fn().mockReturnValue({ eq: eqMock });
-    fromMock.mockReturnValueOnce({ update: updateMock });
+  it("nextCount=0 でも呼ぶ", async () => {
     const { updateGuestCount } = await import("./reservationMutations");
 
     const result = await updateGuestCount(RID, 0);
 
-    expect(updateMock).toHaveBeenCalledWith({ guest_count: 0 });
+    expect(rpcMock).toHaveBeenCalledWith("admin_set_reservation_guest_count", {
+      p_reservation_id: RID,
+      p_guest_count: 0,
+    });
     expect(result.ok).toBe(true);
   });
 
@@ -188,18 +163,18 @@ describe("updateGuestCount", () => {
       expect(result.error.code).toBe("SERVER_ERROR");
       expect(result.error.message).toMatch(/out of range/);
     }
-    expect(fromMock).not.toHaveBeenCalled();
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 
   it("6 以上は SERVER_ERROR で client side 拒否", async () => {
     const { updateGuestCount } = await import("./reservationMutations");
     const result = await updateGuestCount(RID, 6);
     expect(result.ok).toBe(false);
-    expect(fromMock).not.toHaveBeenCalled();
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 
   it("network error で NETWORK_ERROR を返す", async () => {
-    fromMock.mockImplementationOnce(() => {
+    rpcMock.mockImplementationOnce(() => {
       throw new TypeError("Failed to fetch");
     });
     const { updateGuestCount } = await import("./reservationMutations");
@@ -210,12 +185,10 @@ describe("updateGuestCount", () => {
     }
   });
 
-  it("RLS 拒否で PERMISSION_DENIED を返す", async () => {
-    const eqMock = vi.fn().mockImplementation(async () => ({
+  it("権限エラー (42501) で PERMISSION_DENIED を返す", async () => {
+    rpcMock.mockResolvedValue({
+      data: null,
       error: { code: "42501", message: "permission denied" },
-    }));
-    fromMock.mockReturnValueOnce({
-      update: vi.fn().mockReturnValue({ eq: eqMock }),
     });
     const { updateGuestCount } = await import("./reservationMutations");
     const result = await updateGuestCount(RID, 2);

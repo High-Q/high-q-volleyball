@@ -60,23 +60,54 @@ describe("auth-client", () => {
     });
   });
 
-  it("checkIsAdmin は rpc('is_admin') を呼んで boolean を返す", async () => {
-    rpcMock.mockResolvedValue({ data: true, error: null });
-    const { checkIsAdmin } = await import("./auth-client");
+  it("fetchMyPermissions は rpc('get_my_permissions') の結果を整形する (#418)", async () => {
+    rpcMock.mockResolvedValue({
+      data: [
+        {
+          is_admin: false,
+          permissions: ["events.read", "participants.read", "unknown.key"],
+        },
+      ],
+      error: null,
+    });
+    const { fetchMyPermissions } = await import("./auth-client");
 
-    const result = await checkIsAdmin();
+    const result = await fetchMyPermissions();
 
-    expect(rpcMock).toHaveBeenCalledWith("is_admin");
-    expect(result).toBe(true);
+    expect(rpcMock).toHaveBeenCalledWith("get_my_permissions");
+    // 未知のキーは捨てる
+    expect(result).toEqual({
+      isAdmin: false,
+      permissions: ["events.read", "participants.read"],
+    });
   });
 
-  it("checkIsAdmin は data が null のとき false を返す", async () => {
-    rpcMock.mockResolvedValue({ data: null, error: null });
-    const { checkIsAdmin } = await import("./auth-client");
+  it("fetchMyPermissions は管理者を isAdmin=true で返す", async () => {
+    rpcMock.mockResolvedValue({
+      data: [{ is_admin: true, permissions: ["events.read"] }],
+      error: null,
+    });
+    const { fetchMyPermissions } = await import("./auth-client");
 
-    const result = await checkIsAdmin();
+    const result = await fetchMyPermissions();
 
-    expect(result).toBe(false);
+    expect(result.isAdmin).toBe(true);
+  });
+
+  it("fetchMyPermissions は行が無いとき権限なしを返す", async () => {
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    const { fetchMyPermissions } = await import("./auth-client");
+
+    const result = await fetchMyPermissions();
+
+    expect(result).toEqual({ isAdmin: false, permissions: [] });
+  });
+
+  it("fetchMyPermissions は error を throw する", async () => {
+    rpcMock.mockResolvedValue({ data: null, error: new Error("boom") });
+    const { fetchMyPermissions } = await import("./auth-client");
+
+    await expect(fetchMyPermissions()).rejects.toThrow("boom");
   });
 
   it("signOut は auth.signOut を呼ぶ", async () => {

@@ -10,7 +10,7 @@ import {
 } from "vue";
 import type { Session } from "@supabase/supabase-js";
 import {
-  checkIsAdmin,
+  fetchMyPermissions,
   getAal,
   getSession,
   listMfaFactors,
@@ -19,6 +19,7 @@ import {
   type MfaFactor,
 } from "../api/auth-client";
 import type { Aal, AuthStatus } from "../types";
+import type { Permission } from "../model/permissions";
 
 /**
  * 認証セッション state composable。
@@ -29,6 +30,7 @@ import type { Aal, AuthStatus } from "../types";
  * 関連:
  *   openspec/changes/admin-login-magic-link/specs/admin-auth/spec.md
  *   openspec/changes/admin-login-magic-link/design.md (D3, D4, D14)
+ *   openspec/changes/admin-staff-role/specs/admin-auth/spec.md (#418 権限の保持)
  */
 
 export type AuthSession = {
@@ -37,7 +39,13 @@ export type AuthSession = {
   aal: Ref<Aal>;
   hasMfaFactor: Ref<boolean>;
   isAdmin: Ref<boolean | null>;
+  /** AAL2 到達後に取得した権限キー。未判定は null。管理者は空でも全権限扱い */
+  permissions: Ref<ReadonlySet<Permission> | null>;
+  /** 管理者、または権限を 1 つ以上持つか（管理画面に入れるか） */
+  hasAnyAccess: ComputedRef<boolean>;
   isAuthenticated: ComputedRef<boolean>;
+  /** 権限キーを持つか。管理者は常に true、未判定は false */
+  can: (permission: Permission) => boolean;
   ready: () => Promise<void>;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -51,6 +59,10 @@ function createAuthSession(): AuthSession {
   const aal = ref<Aal>("aal1");
   const hasMfaFactor = ref<boolean>(false);
   const isAdmin = ref<boolean | null>(null);
+  const permissions = shallowRef<ReadonlySet<Permission> | null>(null);
+  const hasAnyAccess = computed<boolean>(
+    () => isAdmin.value === true || (permissions.value?.size ?? 0) > 0,
+  );
   const isAuthenticated = computed<boolean>(
     () => status.value === "authenticated",
   );
@@ -65,6 +77,7 @@ function createAuthSession(): AuthSession {
       aal.value = "aal1";
       hasMfaFactor.value = false;
       isAdmin.value = null;
+      permissions.value = null;
       return;
     }
     const [aalResult, factors] = await Promise.all([
@@ -76,13 +89,17 @@ function createAuthSession(): AuthSession {
 
     if (aal.value === "aal2") {
       try {
-        isAdmin.value = await checkIsAdmin();
+        const mine = await fetchMyPermissions();
+        isAdmin.value = mine.isAdmin;
+        permissions.value = new Set(mine.permissions);
       } catch {
         isAdmin.value = false;
+        permissions.value = new Set();
       }
     } else {
-      // AAL1 中は is_admin() を呼ばない (D14)
+      // AAL1 中は権限を取得しない (D14)
       isAdmin.value = null;
+      permissions.value = null;
     }
     status.value = "authenticated";
   }
@@ -106,8 +123,16 @@ function createAuthSession(): AuthSession {
       aal.value = "aal1";
       hasMfaFactor.value = false;
       isAdmin.value = null;
+      permissions.value = null;
       status.value = "unauthenticated";
     }
+  }
+
+  function can(permission: Permission): boolean {
+    if (isAdmin.value === true) {
+      return true;
+    }
+    return permissions.value?.has(permission) ?? false;
   }
 
   // SDK の subscribe は install 時に 1 度だけ作る
@@ -121,7 +146,10 @@ function createAuthSession(): AuthSession {
     aal,
     hasMfaFactor,
     isAdmin,
+    permissions,
+    hasAnyAccess,
     isAuthenticated,
+    can,
     ready,
     refresh,
     signOut,

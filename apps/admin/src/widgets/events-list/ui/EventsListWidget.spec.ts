@@ -9,6 +9,13 @@ const { useEventsListDataMock, useVenuesMock, refetchMock } = vi.hoisted(() => (
   refetchMock: vi.fn(),
 }));
 
+const authState = vi.hoisted(() => ({ canWrite: true }));
+vi.mock("@/features/auth", () => ({
+  useAuthSession: () => ({
+    can: (p: string) => (p === "events.write" ? authState.canWrite : true),
+  }),
+}));
+
 vi.mock("../composables/useEventsListData", () => ({
   useEventsListData: useEventsListDataMock,
 }));

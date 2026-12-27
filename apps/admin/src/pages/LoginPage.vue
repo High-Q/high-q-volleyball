@@ -43,7 +43,7 @@ const errorMessage = computed<string | null>(() => {
       case "invalid-email":
         return "メールアドレスの形式が正しくありません。";
       case "not-registered":
-        return "このメールアドレスは管理画面へのアクセスを許可されていません。オーナーアカウントのメールをご確認ください。";
+        return "このメールアドレスは管理画面へのアクセスを許可されていません。登録済みのメールアドレスをご確認ください。";
       case "rate-limit":
         return "送信回数の上限に達しました。しばらく待ってから再試行してください。";
       case "network":
@@ -55,7 +55,7 @@ const errorMessage = computed<string | null>(() => {
   if (reasonBanner.value !== null) {
     switch (reasonBanner.value) {
       case "not-admin":
-        return "このアカウントには管理者権限がありません。オーナーアカウントでログインしてください。";
+        return "このアカウントには管理画面の利用権限がありません。";
       case "link-invalid":
         return "リンクの有効期限が切れたか、無効です。再度メールを送信してください。";
       case "session-timeout":
@@ -106,7 +106,7 @@ function onReset() {
         <p class="font-jp text-sm leading-loose text-ink-soft max-w-sm">
           イベントの公開、参加者の管理、当日のチェックイン。<br />
           High Q を運営するための画面です。<br />
-          オーナーのみがアクセスできます。
+          運営メンバーのみがアクセスできます。
         </p>
       </div>
     </section>
@@ -129,7 +129,7 @@ function onReset() {
         <Kicker>— Sign in</Kicker>
         <h1 class="font-jp text-xl font-semibold text-ink">ログイン</h1>
         <p class="font-jp text-sm text-muted">
-          登録済みのオーナーアカウントにマジックリンクを送信します。
+          登録済みの運営メンバーのアカウントにマジックリンクを送信します。
         </p>
 
         <p

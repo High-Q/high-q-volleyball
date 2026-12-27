@@ -22,6 +22,8 @@ import type { EventVisibility, VenueId } from "@high-q/shared";
 const props = defineProps<{
   filter: FilterState;
   venues: ReadonlyArray<{ id: VenueId; name: string }>;
+  /** 「新規作成」CTA を出すか（events.write。#418） */
+  canCreate: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -139,7 +141,7 @@ function onVisibilityChange(value: string): void {
       </SelectContent>
     </Select>
 
-    <div class="ml-auto">
+    <div v-if="canCreate" class="ml-auto">
       <Button variant="primary" size="sm" @click="emit('clickNew')">
         新規作成
       </Button>
