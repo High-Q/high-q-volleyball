@@ -31,7 +31,7 @@
 
 ## 5. PR・後始末
 
-- [ ] 5.1 PR を作成し、`gh pr checks --watch` で CI 全ジョブ（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認・Supabase CLI の dev 確認）」と「マージ後（アラート解消の確認・dismiss・クローラー定期実行・prd バックアップの成功）」の 2 段で書く
+- [x] 5.1 PR を作成し、`gh pr checks --watch` で CI 全ジョブ（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認・Supabase CLI の dev 確認）」と「マージ後（アラート解消の確認・dismiss・クローラー定期実行・prd バックアップの成功）」の 2 段で書く
 - [ ] 5.2 マージ後、Dependabot のオープンアラートを確認し、残っているのが dismiss 候補（domutils / minimatch / glob 13 系 / parse5）だけであることを確認する。Apply 時点で Dependabot 未発行だった advisory（domutils 追加 3 件・glob 13 系・parse5）は、マージ時点でアラートになっているものだけを対象にする。想定外のアラートが残っていたら dismiss せずに報告する
 - [ ] 5.3 残った dismiss 候補のアラートを `tolerable_risk` で dismiss する。コメントには残っている経路・外部入力が届かないと判断した理由・見直しのきっかけ・ドキュメントの記載場所を書く
 - [ ] 5.4 マージ後、江東区クローラーの次回定期実行（court-crawler-koto）が成功したことを Actions で確認する。prd バックアップ（backup-prd）は週 1 回の定期実行を待たず、翔太郎くんの OK を得て workflow_dispatch で 1 回実行し、新しい CLI で `db dump` が成功することを確認する
