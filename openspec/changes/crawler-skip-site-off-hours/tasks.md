@@ -16,7 +16,7 @@
 ## 4. 抽選の候補通知と申込（TDD）
 
 - [x] 4.1 `src/run/lottery.ts` の `LotteryDeps` に `isSiteOpen: (now: Date) => boolean` を足す。`runLottery` の notify の流れで、日付による skip の判定のあと・`notifyCandidates` の前に、`isSiteOpen(deps.now)` が `false` なら `{ status: "skipped" }` を返す（`force` でも同じ）。remind の流れは変えない。テスト（`lottery.spec.ts`）: 停止時間帯の notify は driver・store・notify を一度も呼ばずに skipped / 手動（force）でも skipped / 停止時間帯の remind は今まで通り再通知を送る / 既存のテストは `isSiteOpen: () => true` で通ること
-- [ ] 4.2 `src/lottery/format.ts` に `formatSiteClosedMessage({ target })` を足す。文面: 「{対象月}の抽選: 江東区スポーツネットが止まっている時間（0:00〜6:00）のため、申し込めませんでした。6:00 以降に、もう一度同じ返信を送ると申し込みます（締切は末日 24:00）。」程度。テスト: 対象月が入る / 秘密が入らない
+- [x] 4.2 `src/lottery/format.ts` に `formatSiteClosedMessage({ target })` を足す。文面: 「{対象月}の抽選: 江東区スポーツネットが止まっている時間（0:00〜6:00）のため、申し込めませんでした。6:00 以降に、もう一度同じ返信を送ると申し込みます（締切は末日 24:00）。」程度。テスト: 対象月が入る / 秘密が入らない
 - [ ] 4.3 `src/run/lottery-apply.ts` の `LotteryApplyDeps` に `isSiteOpen: (now: Date) => boolean` を、`LotteryApplySummary` に `{ status: "site_closed" }` を足す。`runLotteryApply` で、締切の判定のあと・ログインの前に、`isSiteOpen(deps.now())` が `false` なら `formatSiteClosedMessage` を LINE に送り、`site_closed` を返す（DB を変えない・reporter を呼ばない）。LINE の送信に失敗したら既存の `finish` と同じく `notify` の失敗にする。テスト（`lottery-apply.spec.ts`）: 停止時間帯で対象あり → driver を呼ばず、DB を変えず、reporter を呼ばず、LINE に停止時間帯の文面 / 停止時間帯で対象なし → nothing（LINE なし）/ 停止時間帯で締切後 → 今まで通り締切の失敗 / 停止時間帯で dry-run → 同じく停止時間帯の文面 / 既存のテストは `isSiteOpen: () => true` で通ること
 - [ ] 4.4 入口 `src/run/koto-lottery.ts` と `src/run/koto-lottery-apply.ts` で `isSiteOpen: isKotoSiteOpen` を渡す。`koto-lottery-apply.ts` の job summary と終了コードで `site_closed` を成功として扱う（`writeJobSummary` に 1 行の表示を足す）。停止時間帯の notify ではブラウザを起動しないよう、`launchContextPage` の前で判定できるなら前に出す（できなければ起動はしてもサイトには触らないことをコードで確かめる）
 

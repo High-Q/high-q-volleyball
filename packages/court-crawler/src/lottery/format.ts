@@ -421,6 +421,19 @@ export function formatApplyFailureMessage(input: {
 }
 
 /**
+ * 申込ジョブがサイトの停止時間帯に始まったときの文面（#421）。失敗ではないので段階や理由は書かず、
+ * 返信し直せば申し込めることを伝える（候補は承認済みのまま残る）。
+ */
+export function formatSiteClosedMessage(input: { target: TargetMonth }): string {
+  return [
+    `🌙 体育館抽選の申込（${monthLabel(input.target)}）: 申込はしていません`,
+    "江東区スポーツネットが止まっている時間（0:00〜6:00）のため、申し込めませんでした。",
+    "",
+    "6:00 以降に何か返信すると申し込みます（締切は末日 24:00）。",
+  ].join("\n");
+}
+
+/**
  * 文面をログに出すとき（KOTO_LOTTERY_PRINT）用に、オーナーの申込にあたる行を伏せる。
  * 「いまの申込」の枠の行と、申込状況の行（`… → 申込済み` など）。public な Actions のログに
  * オーナーの申込（日付・施設）を出さないため（design 決定 8）。候補一覧の行は公開の空き状況なので残す。
