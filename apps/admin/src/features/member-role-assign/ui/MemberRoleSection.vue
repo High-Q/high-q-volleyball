@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import type { MemberId } from "@high-q/shared";
-import { Badge, Button } from "@high-q/ui";
+import { Button } from "@high-q/ui";
+import type { AssignableRole } from "@/entities/member";
+import Checkbox from "@/shared/ui/Checkbox.vue";
 import Skeleton from "@/shared/ui/Skeleton.vue";
 import AlertDialog from "@/shared/ui/AlertDialog.vue";
 import AlertDialogContent from "@/shared/ui/AlertDialogContent.vue";
@@ -9,14 +11,17 @@ import AlertDialogHeader from "@/shared/ui/AlertDialogHeader.vue";
 import AlertDialogFooter from "@/shared/ui/AlertDialogFooter.vue";
 import AlertDialogTitle from "@/shared/ui/AlertDialogTitle.vue";
 import AlertDialogDescription from "@/shared/ui/AlertDialogDescription.vue";
-import { useMemberRoleAssign } from "../composables/useMemberRoleAssign";
+import { useMemberRoles } from "../composables/useMemberRoles";
 
 /**
  * 会員詳細シートの「運営ロール」セクション（#418）。
  *
- * 4 状態: Loading（Skeleton）/ Error（再読込）/ 割り当てなし（任命）/ 副幹事（解除）。
- * 任命・解除は AlertDialog の確認を経て確定する。対象が管理者の場合は
- * 何も描画しない（管理者は全権限を持つため割り当て対象にしない）。
+ * roles 表から読んだロールをチェックボックスの一覧で出し、1 人に複数ロールを
+ * 割り当てられる（ロールが増えても画面のコードは変えない）。チェックの付け外しは
+ * AlertDialog の確認を経て確定する。
+ *
+ * 4 状態: Loading（Skeleton）/ Error（再読込）/ ロール 0 件（案内）/ 一覧。
+ * 対象が管理者の場合は何も描画しない（管理者は全権限を持つため割り当て対象にしない）。
  * 表示条件（roles.assign を持つか）は呼び出し側（MemberDetailSheet）が判定する。
  *
  * spec: openspec/changes/admin-staff-role/specs/admin-members-list/spec.md
@@ -29,21 +34,26 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  /** 任命・解除で状態が変わった時。一覧のロールバッジ更新用 */
+  /** 割り当てが変わった時。一覧のロールバッジ更新用 */
   roleChanged: [];
 }>();
 
 const memberIdRef = computed<MemberId | null>(() => props.memberId);
 const adminMemberIdRef = computed<MemberId | null>(() => props.adminMemberId);
-const { status, targetIsAdmin, isStaff, saving, load, assignStaff, revokeStaff } =
-  useMemberRoleAssign(memberIdRef, adminMemberIdRef);
+const { status, roles, targetIsAdmin, savingRoleId, isAssigned, load, setRole } =
+  useMemberRoles(memberIdRef, adminMemberIdRef);
 
 const confirmOpen = ref(false);
-/** true = 任命 / false = 解除 */
-const pendingAssign = ref(true);
+const pending = ref<{ role: AssignableRole; assign: boolean } | null>(null);
+const confirming = ref(false);
 
-function requestChange(assign: boolean): void {
-  pendingAssign.value = assign;
+function checkboxId(role: AssignableRole): string {
+  return `member-role-${role.id}`;
+}
+
+/** Checkbox は割り当て状態を表示するだけ。付け外しは確認ダイアログで確定する */
+function requestChange(role: AssignableRole): void {
+  pending.value = { role, assign: !isAssigned(role.id) };
   confirmOpen.value = true;
 }
 
@@ -52,7 +62,10 @@ function cancelConfirm(): void {
 }
 
 async function confirmChange(): Promise<void> {
-  const changed = pendingAssign.value ? await assignStaff() : await revokeStaff();
+  if (pending.value === null) return;
+  confirming.value = true;
+  const changed = await setRole(pending.value.role, pending.value.assign);
+  confirming.value = false;
   confirmOpen.value = false;
   if (changed) {
     emit("roleChanged");
@@ -78,8 +91,8 @@ onMounted(load);
 
     <!-- Loading -->
     <div v-if="status === 'loading'" class="space-y-hq-2" data-testid="member-role-loading">
-      <Skeleton class="h-5 w-32" />
-      <Skeleton class="h-10 w-40" />
+      <Skeleton class="h-10 w-full" />
+      <Skeleton class="h-10 w-full" />
     </div>
 
     <!-- Error -->
@@ -95,41 +108,49 @@ onMounted(load);
       </Button>
     </div>
 
-    <!-- 副幹事 -->
-    <div
-      v-else-if="isStaff"
-      class="flex flex-wrap items-center justify-between gap-hq-3"
-      data-testid="member-role-staff"
+    <!-- ロール 0 件 -->
+    <p
+      v-else-if="roles.length === 0"
+      class="font-jp text-sm text-muted"
+      data-testid="member-role-empty"
     >
-      <Badge tone="accent">副幹事</Badge>
-      <Button
-        variant="outline"
-        :disabled="saving"
-        :aria-label="`${memberName} の副幹事を解除`"
-        data-testid="member-role-revoke"
-        @click="requestChange(false)"
-      >
-        副幹事を解除
-      </Button>
-    </div>
+      設定できる運営ロールがありません。
+    </p>
 
-    <!-- 割り当てなし -->
-    <div
-      v-else
-      class="flex flex-wrap items-center justify-between gap-hq-3"
-      data-testid="member-role-none"
-    >
-      <p class="font-jp text-sm text-muted">運営ロールはありません</p>
-      <Button
-        variant="outline"
-        :disabled="saving"
-        :aria-label="`${memberName} を副幹事に任命`"
-        data-testid="member-role-assign"
-        @click="requestChange(true)"
-      >
-        副幹事に任命
-      </Button>
-    </div>
+    <!-- 一覧 -->
+    <ul v-else class="space-y-hq-1" data-testid="member-role-list">
+      <li v-for="role in roles" :key="role.id">
+        <div
+          class="flex min-h-[44px] cursor-pointer items-start gap-hq-3 rounded-hq-sm px-hq-2 py-hq-2 transition-colors hover:bg-paper-warm"
+          @click="savingRoleId === null && requestChange(role)"
+        >
+          <Checkbox
+            :id="checkboxId(role)"
+            class="mt-hq-1"
+            :checked="isAssigned(role.id)"
+            :disabled="savingRoleId !== null"
+            :aria-describedby="`${checkboxId(role)}-desc`"
+            :data-testid="`member-role-checkbox-${role.key}`"
+            @click.stop.prevent="savingRoleId === null && requestChange(role)"
+          />
+          <div class="min-w-0">
+            <label
+              :for="checkboxId(role)"
+              class="cursor-pointer font-jp text-sm font-medium text-ink"
+              @click.prevent
+              >{{ role.name }}</label
+            >
+            <p
+              v-if="role.description"
+              :id="`${checkboxId(role)}-desc`"
+              class="font-jp text-xs text-muted"
+            >
+              {{ role.description }}
+            </p>
+          </div>
+        </div>
+      </li>
+    </ul>
 
     <!-- 確認ダイアログ -->
     <AlertDialog
@@ -140,24 +161,31 @@ onMounted(load);
         }
       "
     >
-      <AlertDialogContent>
+      <AlertDialogContent v-if="pending">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {{ pendingAssign ? "副幹事に任命しますか？" : "副幹事を解除しますか？" }}
+            {{
+              pending.assign
+                ? `${pending.role.name}に任命しますか？`
+                : `${pending.role.name}を解除しますか？`
+            }}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            <template v-if="pendingAssign">
-              {{ memberName }} さんを副幹事にします。管理画面でイベントの閲覧・参加者の確認・チェックイン・同伴数の変更ができるようになります。
+            <template v-if="pending.assign">
+              {{ memberName }} さんを{{ pending.role.name }}にします。<template
+                v-if="pending.role.description"
+                >管理画面で「{{ pending.role.description }}」ができるようになります。</template
+              >
             </template>
             <template v-else>
-              {{ memberName }} さんの副幹事を解除します。
+              {{ memberName }} さんの{{ pending.role.name }}を解除します。
             </template>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <button
             type="button"
-            :disabled="saving"
+            :disabled="confirming"
             class="inline-flex h-9 items-center justify-center rounded-hq-sm border border-hairline bg-paper px-hq-4 py-hq-2 text-sm font-jp font-medium text-ink shadow-hq-sm transition-colors hover:bg-paper-warm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50 mt-hq-2 sm:mt-0"
             @click="cancelConfirm"
           >
@@ -165,15 +193,15 @@ onMounted(load);
           </button>
           <button
             type="button"
-            :disabled="saving"
+            :disabled="confirming"
             :class="[
               'inline-flex h-9 items-center justify-center rounded-hq-sm px-hq-4 py-hq-2 text-sm font-jp font-medium text-paper shadow-hq-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50',
-              pendingAssign ? 'bg-accent hover:bg-accent/90' : 'bg-danger hover:bg-danger/90',
+              pending.assign ? 'bg-accent hover:bg-accent/90' : 'bg-danger hover:bg-danger/90',
             ]"
             data-testid="member-role-confirm"
             @click="confirmChange"
           >
-            {{ saving ? "変更中…" : pendingAssign ? "任命する" : "解除する" }}
+            {{ confirming ? "変更中…" : pending.assign ? "任命する" : "解除する" }}
           </button>
         </AlertDialogFooter>
       </AlertDialogContent>

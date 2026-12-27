@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemberId } from "@high-q/shared";
+import type { RoleId } from "../model/member.types";
 
 /**
  * member_roles / roles を扱う API layer のテスト (#418)。
@@ -23,6 +24,7 @@ function makeBuilder(table: string) {
     insert: record("insert"),
     delete: record("delete"),
     eq: record("eq"),
+    order: record("order"),
     maybeSingle: vi.fn(async () => results[table] ?? { data: null, error: null }),
     then: (resolve: (v: Res) => unknown) =>
       Promise.resolve(results[table] ?? { data: [], error: null }).then(resolve),
@@ -38,16 +40,37 @@ vi.mock("@/shared/api/supabase", () => ({
 const MEMBER = "00000000-0000-0000-0000-0000000000aa" as unknown as MemberId;
 const ADMIN = "00000000-0000-0000-0000-0000000000ad" as unknown as MemberId;
 
+const STAFF_ROLE = "role-staff" as unknown as RoleId;
+
 beforeEach(() => {
   vi.clearAllMocks();
   for (const k of Object.keys(results)) delete results[k];
-  results.roles = { data: { id: "role-staff" }, error: null };
+});
+
+describe("fetchAssignableRoles", () => {
+  it("roles を表示名の昇順で取得する", async () => {
+    results.roles = {
+      data: [
+        { id: "role-staff", key: "staff", name: "副幹事", description: "イベントの閲覧" },
+      ],
+      error: null,
+    };
+    const { fetchAssignableRoles } = await import("./member-role-client");
+
+    const result = await fetchAssignableRoles();
+
+    expect(fromMock).toHaveBeenCalledWith("roles");
+    expect(calls.roles).toContainEqual(["select", ["id, key, name, description"]]);
+    expect(calls.roles).toContainEqual(["order", ["name", { ascending: true }]]);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value[0]!.name).toBe("副幹事");
+  });
 });
 
 describe("fetchMemberRoleState", () => {
-  it("members から role と member_id 側 FK で埋め込んだロールキーを 1 クエリで取得する", async () => {
+  it("members から role と member_id 側 FK で埋め込んだ role_id を 1 クエリで取得する", async () => {
     results.members = {
-      data: { role: "member", member_roles: [{ role: { key: "staff" } }] },
+      data: { role: "member", member_roles: [{ role_id: "role-staff" }] },
       error: null,
     };
     const { fetchMemberRoleState } = await import("./member-role-client");
@@ -57,12 +80,12 @@ describe("fetchMemberRoleState", () => {
     expect(fromMock).toHaveBeenCalledWith("members");
     expect(calls.members).toContainEqual([
       "select",
-      ["role, member_roles!member_roles_member_id_fkey(role:roles(key))"],
+      ["role, member_roles!member_roles_member_id_fkey(role_id)"],
     ]);
     expect(calls.members).toContainEqual(["eq", ["id", MEMBER]]);
     expect(result).toEqual({
       ok: true,
-      value: { isAdmin: false, roleKeys: ["staff"] },
+      value: { isAdmin: false, roleIds: ["role-staff"] },
     });
   });
 
@@ -72,7 +95,7 @@ describe("fetchMemberRoleState", () => {
 
     const result = await fetchMemberRoleState(MEMBER);
 
-    expect(result).toEqual({ ok: true, value: { isAdmin: true, roleKeys: [] } });
+    expect(result).toEqual({ ok: true, value: { isAdmin: true, roleIds: [] } });
   });
 
   it("権限エラーは PERMISSION_DENIED", async () => {
@@ -90,13 +113,12 @@ describe("fetchMemberRoleState", () => {
 });
 
 describe("assignMemberRole", () => {
-  it("roles から id を引いて member_roles に assigned_by 付きで insert する", async () => {
+  it("member_roles に role_id・assigned_by 付きで insert する", async () => {
     results.member_roles = { data: null, error: null };
     const { assignMemberRole } = await import("./member-role-client");
 
-    const result = await assignMemberRole(MEMBER, "staff", ADMIN);
+    const result = await assignMemberRole(MEMBER, STAFF_ROLE, ADMIN);
 
-    expect(calls.roles).toContainEqual(["eq", ["key", "staff"]]);
     expect(calls.member_roles).toContainEqual([
       "insert",
       [{ member_id: MEMBER, role_id: "role-staff", assigned_by: ADMIN }],
@@ -111,7 +133,7 @@ describe("assignMemberRole", () => {
     };
     const { assignMemberRole } = await import("./member-role-client");
 
-    const result = await assignMemberRole(MEMBER, "staff", ADMIN);
+    const result = await assignMemberRole(MEMBER, STAFF_ROLE, ADMIN);
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("ALREADY_ASSIGNED");
@@ -124,20 +146,10 @@ describe("assignMemberRole", () => {
     };
     const { assignMemberRole } = await import("./member-role-client");
 
-    const result = await assignMemberRole(MEMBER, "staff", ADMIN);
+    const result = await assignMemberRole(MEMBER, STAFF_ROLE, ADMIN);
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("PERMISSION_DENIED");
-  });
-
-  it("ロールが見つからなければ SERVER_ERROR", async () => {
-    results.roles = { data: null, error: null };
-    const { assignMemberRole } = await import("./member-role-client");
-
-    const result = await assignMemberRole(MEMBER, "staff", ADMIN);
-
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe("SERVER_ERROR");
   });
 });
 
@@ -146,7 +158,7 @@ describe("revokeMemberRole", () => {
     results.member_roles = { data: [{ member_id: MEMBER }], error: null };
     const { revokeMemberRole } = await import("./member-role-client");
 
-    const result = await revokeMemberRole(MEMBER, "staff");
+    const result = await revokeMemberRole(MEMBER, STAFF_ROLE);
 
     expect(calls.member_roles).toContainEqual(["delete", []]);
     expect(calls.member_roles).toContainEqual(["eq", ["member_id", MEMBER]]);
@@ -158,7 +170,7 @@ describe("revokeMemberRole", () => {
     results.member_roles = { data: [], error: null };
     const { revokeMemberRole } = await import("./member-role-client");
 
-    const result = await revokeMemberRole(MEMBER, "staff");
+    const result = await revokeMemberRole(MEMBER, STAFF_ROLE);
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("NOT_ASSIGNED");

@@ -54,6 +54,8 @@ begin
     v_out := v_out || jsonb_build_array(jsonb_build_array('seed 権限キー数', '10', v_cnt::text));
     select count(*) into v_cnt from public.role_permissions where role_id = v_role;
     v_out := v_out || jsonb_build_array(jsonb_build_array('seed 副幹事の権限数', '4', v_cnt::text));
+    select (description <> '')::text into v_text from public.roles where id = v_role;
+    v_out := v_out || jsonb_build_array(jsonb_build_array('seed 副幹事の説明あり', 'true', coalesce(v_text, 'null')));
 
     -- ---- 管理者 ----
     perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);

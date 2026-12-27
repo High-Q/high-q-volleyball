@@ -5,7 +5,7 @@
 
 ## 進捗
 
-- 完了: 42 / 43 タスク
+- 完了: 43 / 44 タスク
 
 ---
 
@@ -75,6 +75,8 @@
 - [x] 8.2 `features/member-role-assign` を新設（composable + 確認ダイアログ）。任命・解除・二重操作・失敗の文言とトースト、成功時の `roleChanged` 通知。composable は TDD。
 - [x] 8.3 `MemberDetailSheet` の修正依頼セクションと「危険な操作」の間に「運営ロール」セクションを追加（`roles.assign` があり、対象が管理者でない時だけ。Loading / Empty / Error / Success）。`roleChanged` で会員一覧を再取得する。
 - [x] 8.4 会員一覧（`MembersListTable` のデスクトップ・モバイル）の氏名横にロール名 Badge を出す。
+
+- [x] 8.5 （ローカル確認時のフィードバック）運営ロールを roles 表から読むチェックボックス一覧（複数ロール可・表示名＋説明・付け外しごとに確認ダイアログ）に作り替える。`supabase/migrations/20261227000000_roles_description.sql` で roles に説明列を追加（staff に説明を seed）し dev に適用。entities は `fetchAssignableRoles` / `fetchMemberRoleState`（role_id 配列）/ `assignMemberRole` / `revokeMemberRole`（role_id 指定）、feature は `useMemberRoles`。検証 SQL に「副幹事の説明あり」を追加。
 
 ## 9. docs と最終確認
 

@@ -5,18 +5,18 @@
 システムは、管理者以外の運営ロールを表現するために、次の 4 表を SHALL 持つ。いずれも RLS を有効化し、anon / authenticated / service_role の 3 ロールへ明示 GRANT（anon は全権限 revoke）を行う MUST。
 
 - **権限**: 権限キー（主キー）と説明。管理画面と DB 関数が参照する権限の一覧
-- **ロール**: ロール id・ロールキー（一意）・表示名
+- **ロール**: ロール id・ロールキー（一意）・表示名・説明（そのロールで何ができるか。会員詳細シートの一覧に表示）
 - **ロールと権限の対応**: ロール × 権限キー（複合主キー）
 - **会員へのロール割り当て**: 会員 × ロール（複合主キー）、任命した会員・任命日時。会員が削除されると割り当ても連鎖削除される MUST
 
-初期データとして、権限に次の 10 キーを、ロールに副幹事（表示名「副幹事」）を、副幹事に `events.read` / `participants.read` / `reservations.checkin` / `reservations.guest_count.update` の 4 権限を SHALL 登録する:
+初期データとして、権限に次の 10 キーを、ロールに副幹事（表示名「副幹事」・説明「イベントの閲覧・参加者の確認・チェックイン・同伴数の変更」）を、副幹事に `events.read` / `participants.read` / `reservations.checkin` / `reservations.guest_count.update` の 4 権限を SHALL 登録する:
 `events.read` / `events.write` / `participants.read` / `members.read` / `members.contact.read` / `reservations.checkin` / `reservations.guest_count.update` / `reservations.cancel` / `announcements.copy` / `roles.assign`
 
 管理者（`members.role = 'admin'`）は割り当て表を介さず全権限を持つ組み込みロールとして扱い、`members.role` と `is_admin()` の定義は変更しない MUST。
 
 #### Scenario: 初期データ
 - **WHEN** migration 適用直後に権限・ロール・対応の表を管理者で参照する
-- **THEN** 権限は 10 キー、ロールは副幹事 1 行、副幹事の権限は 4 キーである
+- **THEN** 権限は 10 キー、ロールは副幹事 1 行（説明あり）、副幹事の権限は 4 キーである
 
 #### Scenario: 退会で割り当てが消える
 - **WHEN** 副幹事に任命されている会員が退会し、会員行が削除される

@@ -1,14 +1,15 @@
 import { type Result, ok, err } from "@high-q/shared";
 import type { MemberId } from "@high-q/shared";
 import { getSupabase } from "@/shared/api/supabase";
-import type { RoleId, RoleKey } from "../model/member.types";
+import type { AssignableRole, RoleId } from "../model/member.types";
 
 /**
- * 会員へのロール割り当て（member_roles）を扱う API layer（#418）。
+ * 運営ロール（roles）と会員へのロール割り当て（member_roles）を扱う API layer（#418）。
  *
+ * - ロールの一覧は roles 表から読む（ロールが増えても画面のコードを変えない）
  * - 読み書きとも RLS で管理者のみ。管理者を割り当て対象にする insert は
  *   RLS の WITH CHECK で拒否される（42501）
- * - 任命は roles から id を引いて insert、解除は member_id × role_id で delete
+ * - 1 人に複数ロールを割り当てられる（権限は合算）
  *
  * 関連:
  *   openspec/changes/admin-staff-role/specs/role-permissions/spec.md
@@ -45,24 +46,34 @@ function fromCause(cause: unknown): RoleError {
   return { code: "SERVER_ERROR", message };
 }
 
-// 埋め込み roles は 1 件だが、型推論・レスポンスともに配列で来る場合がある
-type RoleEmbed = { key: string } | ReadonlyArray<{ key: string }> | null;
+/** 選べる運営ロールの一覧（表示名の昇順）。 */
+export async function fetchAssignableRoles(): Promise<
+  Result<AssignableRole[], RoleError>
+> {
+  try {
+    const { data, error } = await getSupabase()
+      .from("roles")
+      .select("id, key, name, description")
+      .order("name", { ascending: true });
+    if (error) {
+      return err({ code: classifyError(error), message: error.message });
+    }
+    return ok((data ?? []) as unknown as AssignableRole[]);
+  } catch (cause) {
+    return err(fromCause(cause));
+  }
+}
+
 type MemberRoleStateRow = {
   role: string;
-  member_roles: ReadonlyArray<{ role: RoleEmbed }> | null;
+  member_roles: ReadonlyArray<{ role_id: string }> | null;
 };
-
-function roleKeysOf(embed: RoleEmbed): string[] {
-  if (embed === null) return [];
-  const roles = Array.isArray(embed) ? embed : [embed];
-  return roles.map((r: { key: string }) => r.key);
-}
 
 export interface MemberRoleState {
   /** 対象会員が管理者（members.role = 'admin'）か。管理者は割り当て対象にしない */
   isAdmin: boolean;
-  /** 割り当てられた運営ロールのキー */
-  roleKeys: RoleKey[];
+  /** 割り当てられた運営ロールの id */
+  roleIds: RoleId[];
 }
 
 /**
@@ -76,7 +87,7 @@ export async function fetchMemberRoleState(
   try {
     const { data, error } = await getSupabase()
       .from("members")
-      .select("role, member_roles!member_roles_member_id_fkey(role:roles(key))")
+      .select("role, member_roles!member_roles_member_id_fkey(role_id)")
       .eq("id", memberId as unknown as string)
       .maybeSingle();
     if (error) {
@@ -88,47 +99,25 @@ export async function fetchMemberRoleState(
     }
     return ok({
       isAdmin: row.role === "admin",
-      roleKeys: (row.member_roles ?? []).flatMap((mr) =>
-        roleKeysOf(mr.role),
-      ) as RoleKey[],
+      roleIds: (row.member_roles ?? []).map((mr) => mr.role_id as RoleId),
     });
   } catch (cause) {
     return err(fromCause(cause));
   }
 }
 
-async function findRoleId(roleKey: RoleKey): Promise<Result<RoleId, RoleError>> {
-  const { data, error } = await getSupabase()
-    .from("roles")
-    .select("id")
-    .eq("key", roleKey)
-    .maybeSingle();
-  if (error) {
-    return err({ code: classifyError(error), message: error.message });
-  }
-  const id = (data as { id: string } | null)?.id;
-  if (id === undefined) {
-    return err({ code: "SERVER_ERROR", message: `role not found: ${roleKey}` });
-  }
-  return ok(id as RoleId);
-}
-
-/** 会員をロールに任命する。二重任命は ALREADY_ASSIGNED。 */
+/** 会員にロールを割り当てる。二重割り当ては ALREADY_ASSIGNED。 */
 export async function assignMemberRole(
   memberId: MemberId,
-  roleKey: RoleKey,
+  roleId: RoleId,
   assignedBy: MemberId,
 ): Promise<Result<void, RoleError>> {
   try {
-    const role = await findRoleId(roleKey);
-    if (!role.ok) {
-      return role;
-    }
     const { error } = await getSupabase()
       .from("member_roles")
       .insert({
         member_id: memberId as unknown as string,
-        role_id: role.value as unknown as string,
+        role_id: roleId as unknown as string,
         assigned_by: assignedBy as unknown as string,
       });
     if (error) {
@@ -140,21 +129,17 @@ export async function assignMemberRole(
   }
 }
 
-/** 会員のロールを解除する。すでに解除済みなら NOT_ASSIGNED。 */
+/** 会員のロールを外す。すでに外れていれば NOT_ASSIGNED。 */
 export async function revokeMemberRole(
   memberId: MemberId,
-  roleKey: RoleKey,
+  roleId: RoleId,
 ): Promise<Result<void, RoleError>> {
   try {
-    const role = await findRoleId(roleKey);
-    if (!role.ok) {
-      return role;
-    }
     const { data, error } = await getSupabase()
       .from("member_roles")
       .delete()
       .eq("member_id", memberId as unknown as string)
-      .eq("role_id", role.value as unknown as string)
+      .eq("role_id", roleId as unknown as string)
       .select("member_id");
     if (error) {
       return err({ code: classifyError(error), message: error.message });
@@ -162,7 +147,7 @@ export async function revokeMemberRole(
     if (!data || data.length === 0) {
       return err({
         code: "NOT_ASSIGNED",
-        message: `member ${memberId} does not have role ${roleKey}`,
+        message: `member ${memberId} does not have role ${roleId}`,
       });
     }
     return ok(undefined);

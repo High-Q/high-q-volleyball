@@ -23,11 +23,22 @@ declare const roleIdBrand: unique symbol;
 /** `roles.id`（#418）。 */
 export type RoleId = string & { readonly [roleIdBrand]: "RoleId" };
 
+declare const roleKeyBrand: unique symbol;
+
 /**
- * 運営ロールのキー（#418）。今回は副幹事（staff）のみ。
- * 管理者は members.role = 'admin' の組み込みロールで、ここには含めない。
+ * 運営ロールのキー（`roles.key`。#418）。ロールは DB の roles 表で増減するため
+ * コードに列挙しない。管理者は members.role = 'admin' の組み込みロールで含まない。
  */
-export type RoleKey = "staff";
+export type RoleKey = string & { readonly [roleKeyBrand]: "RoleKey" };
+
+/** 会員詳細シートで選べる運営ロール（roles 表の 1 行）。 */
+export interface AssignableRole {
+  id: RoleId;
+  key: RoleKey;
+  name: string;
+  /** そのロールで何ができるか（一覧に添えて表示） */
+  description: string;
+}
 
 /**
  * `member_list_view` の DTO。一覧画面の 1 行。
