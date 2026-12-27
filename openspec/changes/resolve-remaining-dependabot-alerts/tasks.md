@@ -16,20 +16,22 @@
 
 ## 3. 検証
 
-- [ ] 3.1 `pnpm -r test` が全件 passed であることを確認する（江東区クローラーの parse テスト 3 種を含む）
-- [ ] 3.2 `pnpm --filter @high-q/court-crawler exec tsx` で `node-html-parser` を取り込み、小さな HTML の parse とセレクタ検索が動くことを確認する（実行時と同じ tsx 経由）
-- [ ] 3.3 `pnpm build` / `pnpm typecheck` / `pnpm lint` / `pnpm stylelint` が緑であることを確認する
-- [ ] 3.4 Supabase CLI を dev で確認する: `supabase/.temp/project-ref` が dev（ydkejnlivlzypizrmhwh）であることを確認したうえで、`pnpm exec supabase --version` / `pnpm exec supabase migration list --linked` / `pnpm exec supabase db push --dry-run` / `pnpm exec supabase db dump --linked -f <一時ファイル>`（スキーマのみ）が成功することを確認する。一時ファイルはコミットしない
-- [ ] 3.5 ローカル動作確認を案内する（verify-locally Skill）: slot B のポートで admin / reservation / lp の `pnpm dev` が起動し、トップ画面が表示されること・コンソールにエラーがないこと。翔太郎くんの OK を待つ
+- [x] 3.1 `pnpm -r test` が全件 passed であることを確認する（江東区クローラーの parse テスト 3 種を含む）
+- [x] 3.2 `pnpm --filter @high-q/court-crawler exec tsx` で `node-html-parser` を取り込み、小さな HTML の parse とセレクタ検索が動くことを確認する（実行時と同じ tsx 経由）
+- [x] 3.3 `pnpm build` / `pnpm typecheck` / `pnpm lint` / `pnpm stylelint` が緑であることを確認する
+- [x] 3.4 Supabase CLI を dev で確認する: `supabase/.temp/project-ref` が dev（ydkejnlivlzypizrmhwh）であることを確認したうえで、`pnpm exec supabase --version` / `pnpm exec supabase migration list --linked` / `pnpm exec supabase db push --dry-run` / `pnpm exec supabase db dump --linked -f <一時ファイル>`（スキーマのみ）が成功することを確認する。一時ファイルはコミットしない
+  - 結果: `--version` / `migration list` は成功。`db push --dry-run` は slot A（#418）が dev に適用した未取り込みの migration により停止、`db dump` はローカルに Docker が無く失敗。いずれも旧 CLI 2.98.2 でも同一の結果で、CLI 更新による差ではない。`db dump` はマージ後の backup-prd 手動実行で確認する（5.4）
+- [x] 3.5 ローカル動作確認を案内する（verify-locally Skill）: slot B のポートで admin / reservation / lp の `pnpm dev` が起動し、トップ画面が表示されること・コンソールにエラーがないこと。翔太郎くんの OK を待つ
 
 ## 4. ドキュメント・spec
 
-- [ ] 4.1 `docs/03-アーキテクチャ/03-インフラ・CICD構成.md` の Dependabot の節に「Dependabot アラートの扱い」（親更新 → 同一メジャー内オーバーライド → 経路評価して dismiss の順、dismiss 時の記録先）と、受容中リスク一覧（domutils: stylelint 用 HTML 構文パーサ経由 / minimatch: vue-tsc 2 系・整形ツール経由 / glob 13 系: 整形ツール経由 / parse5: テスト環境の jsdom 経由、それぞれ判断理由と見直しのきっかけ）を追記する
-- [ ] 4.2 ドキュメントの変更を 1 コミットにする（openspec の stage は対象パスを明示する）
+- [x] 4.1 `docs/03-アーキテクチャ/03-インフラ・CICD構成.md` の Dependabot の節に「Dependabot アラートの扱い」（親更新 → 同一メジャー内オーバーライド → 経路評価して dismiss の順、dismiss 時の記録先）と、受容中リスク一覧（domutils: stylelint 用 HTML 構文パーサ経由 / minimatch: vue-tsc 2 系・整形ツール経由 / glob 13 系: 整形ツール経由 / parse5: テスト環境の jsdom 経由、それぞれ判断理由と見直しのきっかけ）を追記する
+- [x] 4.2 （Apply 中に追加）`docs/03-アーキテクチャ/06-Supabase運用.md` に、Supabase CLI 2.100 以降は旧 CLI がキーチェーンに保存したログイン情報を読まないため、更新直後にマシンで 1 回 `pnpm exec supabase login` し直す必要があること（キーチェーンは共有のため作業ディレクトリごとには不要・新しい形式は旧 CLI でも読める・ターミナルアプリから実行する）、既存の「`~/.supabase/` に保存」の記述をキーチェーンに正すこと、CI は環境変数のトークンを使うため影響しないこと、3 系では `db push` の既定対象がローカル DB に変わる予告が出ているため 3 系へ上げる際は `--linked` の明示が必要なことを追記する
+- [x] 4.3 ドキュメントの変更を 1 コミットにする（openspec の stage は対象パスを明示する）
 
 ## 5. PR・後始末
 
 - [ ] 5.1 PR を作成し、`gh pr checks --watch` で CI 全ジョブ（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認・Supabase CLI の dev 確認）」と「マージ後（アラート解消の確認・dismiss・クローラー定期実行・prd バックアップの成功）」の 2 段で書く
 - [ ] 5.2 マージ後、Dependabot のオープンアラートを確認し、残っているのが dismiss 候補（domutils / minimatch / glob 13 系 / parse5）だけであることを確認する。Apply 時点で Dependabot 未発行だった advisory（domutils 追加 3 件・glob 13 系・parse5）は、マージ時点でアラートになっているものだけを対象にする。想定外のアラートが残っていたら dismiss せずに報告する
 - [ ] 5.3 残った dismiss 候補のアラートを `tolerable_risk` で dismiss する。コメントには残っている経路・外部入力が届かないと判断した理由・見直しのきっかけ・ドキュメントの記載場所を書く
-- [ ] 5.4 マージ後、江東区クローラーの次回定期実行（court-crawler-koto）と、次回の prd バックアップ（backup-prd）が成功したことを Actions で確認する
+- [ ] 5.4 マージ後、江東区クローラーの次回定期実行（court-crawler-koto）が成功したことを Actions で確認する。prd バックアップ（backup-prd）は週 1 回の定期実行を待たず、翔太郎くんの OK を得て workflow_dispatch で 1 回実行し、新しい CLI で `db dump` が成功することを確認する
