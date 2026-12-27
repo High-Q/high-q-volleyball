@@ -134,6 +134,7 @@ function setup(
     }),
     reporter: { capture: (f) => captured.push(f) },
     isHoliday: () => false,
+    isSiteOpen: () => true,
     secrets: ["SECRET-PW"],
     ...opts.deps,
   };
@@ -361,6 +362,69 @@ describe("runLotteryApply", () => {
     expect(summary).toEqual({ status: "failed", stage: "notify" });
     expect(status.get("c1")).toBe("applied");
     expect(captured.at(-1)!.context).toMatchObject({ stage: "notify" });
+  });
+});
+
+describe("runLotteryApply: サイトの停止時間帯", () => {
+  const NIGHT = new Date("2026-12-30T16:00:00Z"); // 末日 1:00 JST（締切前）
+
+  it("申込対象があれば、サイトにも DB にも触らず、停止時間帯で申し込めなかったことを LINE で知らせる", async () => {
+    const isSiteOpen = vi.fn(() => false);
+    const { deps, driver, store, status, sent, captured } = setup([cand(1), cand(3)], {
+      deps: { now: () => NIGHT, isSiteOpen },
+    });
+    const summary = await runLotteryApply(deps);
+
+    expect(summary).toEqual({ status: "site_closed" });
+    expect(isSiteOpen).toHaveBeenCalledWith(NIGHT);
+    expect(driver.login).not.toHaveBeenCalled();
+    expect(store.claim).not.toHaveBeenCalled();
+    expect(store.markFailed).not.toHaveBeenCalled();
+    expect(status.get("c1")).toBe("approved");
+    expect(status.get("c3")).toBe("approved");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.join("\n")).toContain("6:00 以降に何か返信すると申し込みます");
+    expect(captured).toEqual([]);
+  });
+
+  it("dry-run でも同じく知らせて終える", async () => {
+    const { deps, driver, sent } = setup([cand(1)], {
+      deps: { now: () => NIGHT, isSiteOpen: () => false, dryRun: true },
+    });
+    expect(await runLotteryApply(deps)).toEqual({ status: "site_closed" });
+    expect(driver.login).not.toHaveBeenCalled();
+    expect(sent[0]!.join("\n")).toContain("申込はしていません");
+  });
+
+  it("申込対象がなければ、何も送らない", async () => {
+    const { deps, sent } = setup([cand(1, { applyStatus: "applied" })], {
+      deps: { now: () => NIGHT, isSiteOpen: () => false },
+    });
+    expect(await runLotteryApply(deps)).toEqual({ status: "nothing" });
+    expect(sent).toEqual([]);
+  });
+
+  it("締切後なら、停止時間帯より締切の扱いを優先する", async () => {
+    const { deps, status, sent } = setup([cand(1)], {
+      deps: { now: () => new Date("2026-12-31T16:00:00Z"), isSiteOpen: () => false },
+    });
+    const summary = await runLotteryApply(deps);
+
+    expect(summary).toMatchObject({ status: "done", failed: 1 });
+    expect(status.get("c1")).toBe("failed");
+    expect(sent[0]!.join("\n")).toContain("締切");
+  });
+
+  it("LINE の送信に失敗したら、送信の失敗として記録する", async () => {
+    const { deps, captured } = setup([cand(1)], {
+      deps: {
+        now: () => NIGHT,
+        isSiteOpen: () => false,
+        notify: vi.fn(async (): Promise<LinePushResult> => ({ ok: false, status: 500, error: "boom" })),
+      },
+    });
+    expect(await runLotteryApply(deps)).toEqual({ status: "failed", stage: "notify" });
+    expect(captured).toHaveLength(1);
   });
 });
 
