@@ -1,9 +1,9 @@
 ---
 name: verify-locally
-description: 実装完了時の動作確認案内テンプレを機械生成する。router.ts / pages を Read して URL を確定し、起動コマンド・主要シナリオ・4 状態 (Loading/Empty/Error/Success) + a11y + モバイル + 権限の探索的試験観点をまとめて翔太郎くんに渡す。記憶や推測で画面パスを出さない。
+description: 実装完了時の動作確認案内テンプレを機械生成する。dev サーバーはレムが起動・疎通確認まで済ませ、router.ts / pages を Read して URL を確定し、主要シナリオ・4 状態 (Loading/Empty/Error/Success) + a11y + モバイル + 権限の探索的試験観点をまとめて翔太郎くんに渡す。記憶や推測で画面パスを出さない。
 metadata:
   author: high-q-volleyball
-  version: "1.0"
+  version: "1.1"
 ---
 
 # verify-locally — 動作確認案内テンプレ生成
@@ -27,7 +27,9 @@ metadata:
 - **URL は必ず実コードを Read してから案内する**。記憶や推測で「`/members` だと思います」と書かない
 - **4 状態 (Loading / Empty / Error / Success) を必ず含める**。CLAUDE.md Pillar 3 の UI 品質基準
 - **a11y / モバイル / 権限を必ず含める**。これらは UI 機能テストで漏れがち
-- **起動コマンドは現在の作業場所のポートを反映**。メイン (5173/5174/5175)・slot A (5273/5274/5275)・slot B (5373/5374/5375) を取り違えない
+- **ポートは現在の作業場所のものを使う**。メイン (5173/5174/5175)・slot A (5273/5274/5275)・slot B (5373/5374/5375) を取り違えない
+- **dev サーバーの起動はレムがやる**。翔太郎くんに `pnpm ... dev` を打たせない。翔太郎くんに頼むのは、人間にしかできない操作 (ブラウザでの確認・`dev-login` の実行・MFA 入力) だけ
+- **`dev-login` はレムが実行しない**。dev の Secret key を環境変数で渡す必要があり、レムはその値を持たない (CLAUDE.md セキュリティルール)。翔太郎くん自身のターミナルで実行してもらう。`!` プレフィックスでの実行も案内しない (キーを含むコマンドが会話に残るため)
 
 ## 実行手順
 
@@ -62,11 +64,48 @@ basename "$(git rev-parse --show-toplevel)"
 
 詳細は `docs/03-アーキテクチャ/07-並列開発ガイド.md` のポート規約を参照。
 
-### Step 4: 出力テンプレで案内
+### Step 4: dev サーバーをレムが起動する
+
+案内を出す前に、対象アプリの dev サーバーを起動して疎通まで確認する。
+
+1. **ポートの使用状況を確かめる**
+
+   ```bash
+   lsof -nP -iTCP:<port> -sTCP:LISTEN
+   ```
+
+   - 空いている → 2 へ
+   - 使用中で、プロセスの作業ディレクトリ (`lsof -a -p <PID> -d cwd -Fn`) が**この作業場所の同じアプリ** → 起動済みとみなして再利用する (Vite は変更をその場で反映する)。重ねて起動しない
+   - 使用中で、**別の作業場所や別のアプリ** → 勝手に kill しない。何が動いているかを翔太郎くんに報告して止める
+
+2. **バックグラウンドで起動する** (Bash の `run_in_background: true`)
+
+   ```bash
+   pnpm --filter @high-q/<app> dev --port <port> --strictPort
+   ```
+
+   `--strictPort` を必ず付ける。ポートがずれると `dev-login` の redirect_to (登録済みポートのみ許可) と食い違うため、ずれるくらいなら失敗させる。
+
+3. **疎通を確認する**
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:<port>/<確認する path>
+   ```
+
+   200 を確認してから案内に進む。起動に失敗したら、出力ログを読んで原因を報告する (`.env.local` のリンク切れの疑いなど。`.env*` の中身は読まない)。
+
+4. **後片付け**: レムが起動したサーバーは、翔太郎くんの確認 OK が出た後 (または確認を中断したとき) に停止する。もともと動いていて再利用したサーバーは止めない
+
+### Step 5: 出力テンプレで案内
 
 ```
-■ 起動コマンド
-  pnpm --filter @high-q/<app> dev --port <port>
+■ dev サーバー (レムが起動済み)
+  <app>: http://localhost:<port> (疎通確認済み / 既存サーバーを再利用)
+
+■ 翔太郎くんにお願いする操作 (ログインが必要な場合のみ)
+  ご自身のターミナルで:
+  node scripts/dev/dev-login.mjs --app <admin|reservation> --port <port>
+  → 出たリンクをブラウザで開く (admin は続けて MFA 6 桁)
 
 ■ アクセス先
   http://localhost:<port>/<router で確認した path>
@@ -112,6 +151,7 @@ basename "$(git rev-parse --show-toplevel)"
 [上記出力テンプレを埋めたもの]
 
 確認後、問題なければ ship に進みます。違和感があれば指摘してください。
+(レムが起動したサーバーは、OK をもらったら止めます)
 ```
 
 ## 関連
