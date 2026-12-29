@@ -27,7 +27,15 @@ pnpm exec supabase login
 pnpm exec supabase link --project-ref <dev-project-ref>
 ```
 
-`supabase login` の access token はローカルの `~/.supabase/` に保存される。リポジトリに含まれない (秘匿情報なのでコミット禁止)。
+`supabase login` の access token は macOS ではキーチェーン (サービス名 `Supabase CLI`) に保存される。リポジトリに含まれない (秘匿情報なのでコミット禁止)。キーチェーンはマシン全体で共有のため、ログインはマシンで 1 回でよく、main / slot A / slot B で個別に行う必要はない。
+
+`supabase login` はブラウザでの承認を伴うため、ターミナルアプリから実行する (Claude Code の `!` 実行は非 TTY のため `LoginMissingTokenError` で失敗する)。
+
+### CLI 更新時の注意 (#417)
+
+- **2.100 以降へ上げた直後は 1 度 `supabase login` し直す**: 2.100 以降の CLI は、それより前の CLI がキーチェーンに保存した形式のログイン情報を読めず、`AccessTokenRequiredError` になる。ログインし直すと新しい形式で保存され、旧 CLI からも読める。CI は環境変数 `SUPABASE_ACCESS_TOKEN` を使うため影響しない
+- **3 系へ上げるときは `db push` に `--linked` を明示する**: 2 系の後半から「次のメジャー版で `db push` の既定の対象が linked のプロジェクトからローカル DB に変わる」と予告されている。3 系へ上げる際は `package.json` の `db:push` と `.github/workflows/db-push-prd.yml` の `db push` に `--linked` を付ける
+- `db dump` は Docker が必要 (旧 CLI と同じ)。ローカルで Docker が動いていなければ失敗するが、CI (GitHub Actions の Ubuntu) では動く
 
 `supabase link` 完了後、`supabase/.temp/` 配下にプロジェクト固有ファイルが生成されるが、`supabase/.gitignore` で除外済み。
 

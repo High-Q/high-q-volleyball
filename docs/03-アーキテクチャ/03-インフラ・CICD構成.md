@@ -214,6 +214,33 @@ updates:
     open-pull-requests-limit: 5
 ```
 
+### Dependabot アラートの扱い（#417 で確立）
+
+孫依存（`package.json` に直接書いていない依存）の脆弱性は、次の順で対処する。正式な決まりは `openspec/specs/monorepo-workspace/spec.md`。
+
+1. **親パッケージを同じメジャー内で更新する**: 更新で脆弱版が解決木から消えるなら、これを優先する
+2. **同じメジャー内でオーバーライドする**: ルート `package.json` の `pnpm.overrides` で修正版へ寄せる。下限は最新 advisory の修正版以上にし、メジャーは跨がない
+3. **経路を評価して dismiss する**: 1・2 のどちらでも直せない場合に限る。`pnpm why -r` で残る全経路を洗い出し、経路ごとに次の順で確かめる
+   1. **脆弱なコードが実際に動くか**: パッケージが依存木にあっても、親が脆弱な関数を呼ばない・そもそも読み込まないことがある。親のソースを読み、可能なら実行して確かめる（例: 関数呼び出しを数える require フックを付けて実際のコマンドを流す）。動かないなら `not_used` で dismiss する
+   2. **動く場合、第三者の入力が届くか**: 外部サイトの HTML・利用者の入力などが届く経路がなければ `tolerable_risk` で dismiss し、解消の手段（親の更新など）があれば Issue を起こす。届く経路が 1 つでも残るなら dismiss せず、メジャー更新か置き換えを別 Issue で扱う
+
+- 対処の前に `pnpm audit` で、Dependabot にまだ出ていない最新の advisory とも照らし合わせる（Dependabot のアラートは数日〜数週間遅れることがある）
+- 親の更新で依存木から消えたパッケージのオーバーライドは削除する
+- dismiss するときは、アラートのコメントに「残っている経路・判断理由・見直しのきっかけ」を書き、下の受容中リスク一覧にも同じ内容を載せる
+- 「開発ツールだから」「本番で動かないから」だけを理由にしない。ローカルと CI も攻撃の対象になる。このリポジトリは公開されていて、誰でも fork から PR を出せる（初回の投稿者の CI は承認制・fork PR の CI には Secrets が渡らない）
+
+#### 受容中リスク一覧
+
+2026-12-28 時点。「動くか」は実測の結果。
+
+| パッケージ | 残っている経路 | 脆弱なコードは動くか | 判断（dismiss 理由） | 見直しのきっかけ |
+|---|---|---|---|---|
+| domutils 3 系 | stylelint → postcss-html 1 系 → htmlparser2 8 系 | **動かない**。postcss-html は htmlparser2 の `Parser` / `Tokenizer` だけを使い、domutils は htmlparser2 の `parseFeed` と `DomUtils` 再エクスポートでしか使われない。全 `.vue`（147 件）に stylelint を流して、domutils の関数呼び出しが 0 回であることを実測 | `not_used` | postcss-html が htmlparser2 11 系以上（domutils 4 系）に対応したとき。postcss-html は CommonJS、htmlparser2 11 系以上は ESM 専用のため、メジャー跨ぎのオーバーライドで差し替えない |
+| glob 13 系 | @vue/test-utils → js-beautify 2 系 → glob 13 系 | **動かない**。glob を読み込むのは js-beautify のコマンドライン版（`cli.js`）だけで、test-utils が使う API（`require('js-beautify')`）では読み込まれないことを実測 | `not_used` | js-beautify が glob 14 系に対応したとき |
+| minimatch 10 系 | @vue/test-utils → js-beautify 2 系 → editorconfig 3 系 / glob 13 系 | **動かない**。editorconfig と glob はどちらも js-beautify のコマンドライン版だけが読み込む（実測） | `tolerable_risk`（下の vue-tsc 経由と同じアラートのため） | js-beautify が editorconfig 4 系・glob 14 系に対応したとき |
+| minimatch 9 系 | vue-tsc 2 系 → @vue/language-core 2 系 | **動く**。`tsconfig` の `vueCompilerOptions` にある属性名のパターン（`dataAttributes` / `htmlAttributes`）と、テンプレートの属性名を照合する。パターンは自分たちの設定（既定値 `aria-*` を含む）で、第三者の入力は届かない | `tolerable_risk` | vue-tsc を 3 系へ上げたとき（3 系は minimatch を使わない）。Issue で対応する |
+| parse5 7 系（Dependabot 未発行） | jsdom 25 系（テスト環境） | **動く**。テストで組み立てた HTML を jsdom が解析する。入力は自分たちのコンポーネントとテストコードのみ | アラートが出たら `tolerable_risk` | jsdom を 27 系以上へ上げたとき（27 系以上は parse5 8 系） |
+
 **Secret scanning**:
 1. Settings → Security → Code security and analysis
 2. **Secret scanning** を Enable
