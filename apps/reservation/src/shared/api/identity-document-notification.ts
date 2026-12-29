@@ -24,9 +24,9 @@ export async function triggerIdentityDocumentPendingNotification(
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData?.session?.access_token;
     if (!token) {
-      console.warn(
-        `[identity-document-pending-notification] no session; skipping identityDocumentId=${identityDocumentId}`,
-      );
+      console.warn("[identity-document-pending-notification] no session; skipping", {
+        identityDocumentId,
+      });
       return;
     }
     const { data, error } = await supabase.functions.invoke(
@@ -37,7 +37,8 @@ export async function triggerIdentityDocumentPendingNotification(
     );
     if (error) {
       console.warn(
-        `[identity-document-pending-notification] invoke failed (ignored) identityDocumentId=${identityDocumentId}`,
+        "[identity-document-pending-notification] invoke failed (ignored)",
+        { identityDocumentId },
         error,
       );
       return;
@@ -45,12 +46,14 @@ export async function triggerIdentityDocumentPendingNotification(
     const payload = data as { ok?: boolean; error?: string } | null;
     if (payload && payload.ok === false) {
       console.warn(
-        `[identity-document-pending-notification] edge function reported failure identityDocumentId=${identityDocumentId} error=${payload.error}`,
+        "[identity-document-pending-notification] edge function reported failure",
+        { identityDocumentId, error: payload.error },
       );
     }
   } catch (err) {
     console.warn(
-      `[identity-document-pending-notification] threw (ignored) identityDocumentId=${identityDocumentId}`,
+      "[identity-document-pending-notification] threw (ignored)",
+      { identityDocumentId },
       err,
     );
   }

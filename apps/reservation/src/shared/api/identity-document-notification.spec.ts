@@ -98,4 +98,27 @@ describe("triggerIdentityDocumentPendingNotification", () => {
     await triggerIdentityDocumentPendingNotification(ID);
     expect(consoleWarnSpy).toHaveBeenCalled();
   });
+
+  // CodeQL js/tainted-format-string (#425): 外部の値を console.* の第 1 引数
+  // （書式文字列）に埋め込むと %o 等が解釈されて後続引数の表示が崩れる
+  it("書式指定子を含む ID でも第 1 引数は固定の文言で、ID は文脈のオブジェクトに入る", async () => {
+    const taintedId = "abc%o";
+    supabaseMock.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: "token-abc" } },
+    });
+    const invokeError = { message: "network failed" };
+    supabaseMock.functions.invoke.mockResolvedValue({
+      data: null,
+      error: invokeError,
+    });
+
+    await triggerIdentityDocumentPendingNotification(taintedId);
+
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      "[identity-document-pending-notification] invoke failed (ignored)",
+      { identityDocumentId: taintedId },
+      invokeError,
+    );
+  });
 });
