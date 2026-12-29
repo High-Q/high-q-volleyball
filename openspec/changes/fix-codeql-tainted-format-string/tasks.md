@@ -7,9 +7,9 @@
 
 ## 2. 本人確認書類の通知の呼び出し（TDD）
 
-- [ ] 2.1 `identity-document-notification.spec.ts` に回帰テストを追加して赤を確認する: ID に `"abc%o"` を渡し、invoke がエラーを返す場合に `console.warn` の第 1 引数が `"[identity-document-pending-notification] invoke failed (ignored)"` と一致し、第 2 引数が `{ identityDocumentId }`、第 3 引数がエラーであること
-- [ ] 2.2 `identity-document-notification.ts` の `console.warn` 4 箇所を 1.3 と同じ形に直し（`payload.error` は文脈のオブジェクトの `error` に入れる）、既存テストと 2.1 が緑になることを確認する
-- [ ] 2.3 1 コミットにする
+- [x] 2.1 `identity-document-notification.spec.ts` に回帰テストを追加して赤を確認する: ID に `"abc%o"` を渡し、invoke がエラーを返す場合に `console.warn` の第 1 引数が `"[identity-document-pending-notification] invoke failed (ignored)"` と一致し、第 2 引数が `{ identityDocumentId }`、第 3 引数がエラーであること
+- [x] 2.2 `identity-document-notification.ts` の `console.warn` 4 箇所を 1.3 と同じ形に直し（`payload.error` は文脈のオブジェクトの `error` に入れる）、既存テストと 2.1 が緑になることを確認する
+- [x] 2.3 1 コミットにする
 
 ## 3. ドキュメント
 
