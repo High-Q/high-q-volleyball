@@ -11,6 +11,7 @@ import {
   KOTO_BASE_URL,
   KOTO_FACILITY,
   collectAvailability,
+  isKotoSiteOpen,
   isMonitoredVenue,
   login,
   openVolleyballGrid,
@@ -78,6 +79,17 @@ async function main(): Promise<void> {
     await flushSentry();
     return;
   }
+
+  // 定期実行が遅れてサイトの停止時間帯に始まったら、サイトに触らずに終える（失敗ではない・#421）。
+  if (!isKotoSiteOpen(new Date())) {
+    const message = "サイト停止時間帯（JST 0:00〜6:00）のため照会しない";
+    console.log(`[court-crawler] ${message}`);
+    const path = process.env.GITHUB_STEP_SUMMARY;
+    if (path) appendFileSync(path, `### 🏐 空き検知\n\n${message}\n`);
+    await flushSentry();
+    return;
+  }
+
   const store = createSupabaseNotifiedStore(
     requireEnv("KOTO_SUPABASE_URL"),
     requireEnv("KOTO_SUPABASE_SERVICE_ROLE_KEY"),

@@ -33,3 +33,21 @@ export const KOTO_TARGET_FACILITIES = [
 export function isMonitoredVenue(venueName: string): boolean {
   return venueName.includes("大体育室") && venueName.includes("半面");
 }
+
+/**
+ * サイトが動き出す時刻（JST の時）。サイトは毎晩 JST 0:00〜6:00 に止まる（停止中は
+ * ボタンが出ない・接続を拒否される）。定期実行は数時間遅れて始まることがあるため、
+ * ジョブの中でもこの時間帯を避ける（#421）。
+ */
+const KOTO_SITE_OPEN_HOUR_JST = 6;
+
+const JST_HOUR = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Tokyo",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** サイトが動いている時間帯（JST 6:00〜23:59）か。実行環境のタイムゾーンに依存しない。 */
+export function isKotoSiteOpen(now: Date): boolean {
+  return Number(JST_HOUR.format(now)) >= KOTO_SITE_OPEN_HOUR_JST;
+}
