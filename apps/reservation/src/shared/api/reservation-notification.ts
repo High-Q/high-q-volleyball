@@ -21,9 +21,10 @@ export async function triggerReservationNotification(
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData?.session?.access_token;
     if (!token) {
-      console.warn(
-        `[reservation-notification] no session; skipping eventType=${eventType} reservationId=${reservationId}`,
-      );
+      console.warn("[reservation-notification] no session; skipping", {
+        eventType,
+        reservationId,
+      });
       return;
     }
     const { data, error } = await supabase.functions.invoke(
@@ -34,7 +35,8 @@ export async function triggerReservationNotification(
     );
     if (error) {
       console.warn(
-        `[reservation-notification] invoke failed (ignored) eventType=${eventType} reservationId=${reservationId}`,
+        "[reservation-notification] invoke failed (ignored)",
+        { eventType, reservationId },
         error,
       );
       return;
@@ -42,13 +44,16 @@ export async function triggerReservationNotification(
     // Edge Function はメール送信失敗時も 200 + { ok: false, error } を返すので info ログに残す
     const payload = data as { ok?: boolean; error?: string } | null;
     if (payload && payload.ok === false) {
-      console.warn(
-        `[reservation-notification] edge function reported failure eventType=${eventType} reservationId=${reservationId} error=${payload.error}`,
-      );
+      console.warn("[reservation-notification] edge function reported failure", {
+        eventType,
+        reservationId,
+        error: payload.error,
+      });
     }
   } catch (err) {
     console.warn(
-      `[reservation-notification] threw (ignored) eventType=${eventType} reservationId=${reservationId}`,
+      "[reservation-notification] threw (ignored)",
+      { eventType, reservationId },
       err,
     );
   }

@@ -1,9 +1,9 @@
 ## 1. 予約通知の呼び出し（TDD）
 
-- [ ] 1.1 `apps/reservation/src/shared/api/reservation-notification.spec.ts` を新規作成する。`identity-document-notification.spec.ts` と同じ構成（`./supabase` を mock、`console.warn` を spy）で、正常系（`send-reservation-notification` を `{ body: { reservationId, eventType } }` で呼ぶ）/ セッション欠落で invoke をスキップ / invoke がエラーを返しても throw しない / invoke が throw しても外に伝搬しない / Edge Function が `{ ok: false, error }` を返したら warn を残す、の 5 ケースを書く（既存の振る舞いの固定なので緑で通ることを確認する）
-- [ ] 1.2 回帰テストを追加して赤を確認する: 予約 ID に `"abc%o"` を渡し、(a) invoke がエラーを返す場合に `console.warn` の第 1 引数が `"[reservation-notification] invoke failed (ignored)"` と一致し `"%o"` を含まないこと、第 2 引数が `{ eventType, reservationId }`、第 3 引数がエラーであること、(b) `{ ok: false, error: "mail-failed" }` の場合に第 2 引数が `{ eventType, reservationId, error: "mail-failed" }` であること
-- [ ] 1.3 `reservation-notification.ts` の `console.warn` 4 箇所を「固定の文言 + 文脈のオブジェクト（+ エラー）」の形に直す（D1 / D2）。文言は既存の接頭辞と英文をそのまま使う: `no session; skipping` / `invoke failed (ignored)` / `edge function reported failure` / `threw (ignored)`。1.1・1.2 が緑になることを確認する
-- [ ] 1.4 1 コミットにする
+- [x] 1.1 `apps/reservation/src/shared/api/reservation-notification.spec.ts` を新規作成する。`identity-document-notification.spec.ts` と同じ構成（`./supabase` を mock、`console.warn` を spy）で、正常系（`send-reservation-notification` を `{ body: { reservationId, eventType } }` で呼ぶ）/ セッション欠落で invoke をスキップ / invoke がエラーを返しても throw しない / invoke が throw しても外に伝搬しない / Edge Function が `{ ok: false, error }` を返したら warn を残す、の 5 ケースを書く（既存の振る舞いの固定なので緑で通ることを確認する）
+- [x] 1.2 回帰テストを追加して赤を確認する: 予約 ID に `"abc%o"` を渡し、(a) invoke がエラーを返す場合に `console.warn` の第 1 引数が `"[reservation-notification] invoke failed (ignored)"` と一致し `"%o"` を含まないこと、第 2 引数が `{ eventType, reservationId }`、第 3 引数がエラーであること、(b) `{ ok: false, error: "mail-failed" }` の場合に第 2 引数が `{ eventType, reservationId, error: "mail-failed" }` であること
+- [x] 1.3 `reservation-notification.ts` の `console.warn` 4 箇所を「固定の文言 + 文脈のオブジェクト（+ エラー）」の形に直す（D1 / D2）。文言は既存の接頭辞と英文をそのまま使う: `no session; skipping` / `invoke failed (ignored)` / `edge function reported failure` / `threw (ignored)`。1.1・1.2 が緑になることを確認する
+- [x] 1.4 1 コミットにする
 
 ## 2. 本人確認書類の通知の呼び出し（TDD）
 
