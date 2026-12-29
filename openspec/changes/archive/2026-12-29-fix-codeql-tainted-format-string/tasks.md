@@ -20,5 +20,5 @@
 
 - [x] 4.1 `pnpm -r test` / `pnpm -r typecheck` / `pnpm -r lint` が緑であることを確認する
 - [x] 4.2 ローカル動作確認を案内する（verify-locally Skill）: slot B の reservation で予約 → キャンセルを行い、通知メールの呼び出しがこれまでどおり成功する（コンソールに `[reservation-notification]` の警告が出ない）ことを確認する。翔太郎くんの OK を待つ
-- [ ] 4.3 PR を作成し、CI（必須 8 チェック + CodeQL）が緑であることを見届ける。PR の CodeQL で新しいアラートが出ていないことも確認する（#20 / #21 が閉じるのは master のスキャン後）
+- [x] 4.3 PR を作成し、CI（必須 8 チェック + CodeQL）が緑であることを見届ける。PR の CodeQL で新しいアラートが出ていないことも確認する（#20 / #21 が閉じるのは master のスキャン後）
 - [ ] 4.4 マージ後、master の CodeQL スキャンでアラート #20 / #21 が Fixed になり、code scanning の open が 0 件になったことを確認する
