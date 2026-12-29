@@ -63,6 +63,8 @@ export interface LotteryDeps {
   notify: (texts: readonly string[]) => Promise<LinePushResult>;
   reporter: FailureReporter;
   isHoliday: (ymd: string) => boolean;
+  /** 抽選サイトが動いている時間帯か（停止時間帯は候補の洗い出しをしない・#421）。 */
+  isSiteOpen: (now: Date) => boolean;
   /** 通知・記録から伏せる秘密情報（環境変数の値）。 */
   secrets: readonly string[];
 }
@@ -156,6 +158,8 @@ export async function runLottery(deps: LotteryDeps): Promise<LotterySummary> {
     return remind(deps);
   }
   if (!deps.force && kind === null) return { status: "skipped" };
+  // 定期実行が遅れてサイトの停止時間帯に始まったら、サイトに触らずに終える（再通知はサイトに触らないので止めない）。
+  if (!deps.isSiteOpen(deps.now)) return { status: "skipped" };
   return notifyCandidates(deps);
 }
 

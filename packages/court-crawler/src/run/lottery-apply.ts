@@ -20,6 +20,7 @@ import { reportCrawlFailure, type FailureReporter } from "../core/failure.js";
 import {
   formatApplyFailureMessage,
   formatApplyResultMessage,
+  formatSiteClosedMessage,
   redactSecrets,
   type LotteryApplyResult,
   type LotteryCancelResult,
@@ -60,6 +61,8 @@ export interface LotteryApplyDeps {
   notify: (texts: readonly string[]) => Promise<LinePushResult>;
   reporter: FailureReporter;
   isHoliday: (ymd: string) => boolean;
+  /** 抽選サイトが動いている時間帯か（停止時間帯は申し込まずに知らせる・#421）。 */
+  isSiteOpen: (now: Date) => boolean;
   /** 通知・記録から伏せる秘密情報（環境変数の値）。 */
   secrets: readonly string[];
 }
@@ -76,6 +79,8 @@ export type LotteryApplySummary =
       /** 置き換えで取り消した申込の数。 */
       cancelled: number;
     }
+  /** サイトの停止時間帯のため申し込まなかった（候補は承認済みのまま。失敗ではない）。 */
+  | { status: "site_closed" }
   | { status: "failed"; stage: LotteryApplyStage };
 
 /** 申込の締切は、返信の期限（末日 23:30）の 30 分後（末日 24:00）。 */
@@ -194,6 +199,16 @@ export async function runLotteryApply(deps: LotteryApplyDeps): Promise<LotteryAp
       results.push({ candidate: c, outcome: { kind: "failed", stage: "confirm", reason } });
     }
     return finish(deps, round.target, results, []);
+  }
+
+  // オーナーが夜中に返信すると、サイトの停止時間帯に動く。承認は残し、返信し直せば申し込めると知らせる。
+  if (!deps.isSiteOpen(deps.now())) {
+    const res = await deps.notify([formatSiteClosedMessage({ target: round.target })]);
+    if (!res.ok) {
+      reportApplyFailure(deps, "notify", `LINE push 失敗: ${res.status}`);
+      return { status: "failed", stage: "notify" };
+    }
+    return { status: "site_closed" };
   }
 
   let applied: SlotView[];

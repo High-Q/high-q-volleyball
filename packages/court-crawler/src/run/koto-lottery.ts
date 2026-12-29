@@ -19,6 +19,7 @@ import { requireEnv } from "./env.js";
 import {
   collectLotteryCells,
   currentLotteryMonth,
+  isKotoSiteOpen,
   login,
   openLotteryGrid,
   readLotteryAppliedSlots,
@@ -150,6 +151,7 @@ async function main(): Promise<void> {
       notify,
       reporter,
       isHoliday: isJapaneseHoliday,
+      isSiteOpen: isKotoSiteOpen,
       secrets,
     });
     if (summary.status === "notified" && !summary.stored) {

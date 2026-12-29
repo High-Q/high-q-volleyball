@@ -8,6 +8,7 @@ import {
   formatNoCandidatesMessage,
   formatReminderMessage,
   formatRoundStatusMessage,
+  formatSiteClosedMessage,
   formatUnfinishedMessage,
   maskCurrentApplications,
   MAX_BUBBLES,
@@ -437,6 +438,17 @@ describe("formatApplyFailureMessage", () => {
     expect(text).toContain("段階: ログイン");
     expect(text).not.toContain("SECRET-PW");
     expect(text).toContain("https://yoyaku.koto-sports.net/");
+  });
+});
+
+describe("formatSiteClosedMessage", () => {
+  it("停止時間帯で申し込めなかったことと、6:00 以降に返信すれば申し込むことを書く", () => {
+    const text = formatSiteClosedMessage({ target });
+    expect(text).toContain("2027年4月分");
+    expect(text).toContain("申込はしていません");
+    expect(text).toContain("0:00〜6:00");
+    expect(text).toContain("6:00 以降に何か返信すると申し込みます");
+    expect(text).toContain("末日 24:00");
   });
 });
 

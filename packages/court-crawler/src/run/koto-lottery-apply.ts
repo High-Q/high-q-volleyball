@@ -15,7 +15,7 @@ import type { Page } from "playwright";
 import { runLotteryApply, type LotteryApplySummary } from "./lottery-apply.js";
 import { launchContextPage } from "./browser.js";
 import { requireEnv } from "./env.js";
-import { createKotoLotteryApplyDriver } from "../adapters/koto-sports/index.js";
+import { createKotoLotteryApplyDriver, isKotoSiteOpen } from "../adapters/koto-sports/index.js";
 import { isJapaneseHoliday } from "../adapters/koto-sports/holidays.js";
 import { pushLineMessage } from "../notify/line.js";
 import { createSentryReporter, flushSentry } from "../notify/sentry-reporter.js";
@@ -34,6 +34,8 @@ function writeJobSummary(summary: LotteryApplySummary): void {
       `- 失敗: ${summary.failed} 件`,
       `- 確認できず: ${summary.unverified} 件`,
     );
+  } else if (summary.status === "site_closed") {
+    lines.push("- サイト停止時間帯（JST 0:00〜6:00）のため申し込まず、LINE で知らせた（候補は承認済みのまま）");
   } else if (summary.status === "failed") {
     lines.push(`- 失敗した段階: \`${summary.stage}\``);
   }
@@ -87,6 +89,7 @@ async function main(): Promise<void> {
       notify: (texts) => pushLineMessage(lineConfig, texts),
       reporter,
       isHoliday: isJapaneseHoliday,
+      isSiteOpen: isKotoSiteOpen,
       secrets,
     });
     if (summary.status === "failed") {

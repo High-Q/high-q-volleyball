@@ -110,6 +110,7 @@ function setup(overrides: Partial<LotteryDeps> = {}) {
     }),
     reporter: { capture: (f) => captured.push(f) },
     isHoliday: () => false,
+    isSiteOpen: () => true,
     secrets: ["SECRET-PW"],
     ...overrides,
   };
@@ -319,6 +320,37 @@ describe("runLottery", () => {
   });
 });
 
+describe("runLottery: サイトの停止時間帯", () => {
+  it("停止時間帯に始まった候補通知は、サイトにも DB にも触らず、何も送らずに終える", async () => {
+    const mem = memoryStore();
+    const { deps, captured, sent } = setup({ store: mem.store, isSiteOpen: () => false });
+    const summary = await runLottery(deps);
+
+    expect(summary).toEqual({ status: "skipped" });
+    expect(deps.driver.login).not.toHaveBeenCalled();
+    expect(mem.store.getRound).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+    expect(captured).toEqual([]);
+  });
+
+  it("手動実行でも、停止時間帯ならサイトに触らない", async () => {
+    const { deps, sent } = setup({ force: true, isSiteOpen: () => false });
+    const summary = await runLottery(deps);
+
+    expect(summary).toEqual({ status: "skipped" });
+    expect(deps.driver.login).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
+  it("判定には実行時刻を渡す", async () => {
+    const isSiteOpen = vi.fn(() => true);
+    const { deps } = setup({ isSiteOpen });
+    await runLottery(deps);
+
+    expect(isSiteOpen).toHaveBeenCalledWith(LAST_DAY);
+  });
+});
+
 describe("runLottery: いまの申込", () => {
   it("対象月の有効な申込だけを「いまの申込」として載せる", async () => {
     const { deps, sent } = setup({
@@ -375,6 +407,17 @@ describe("runLottery: 再通知（remind）", () => {
     expect(text).toContain("1. 4/3(土) 午後 深川");
     expect(text).toContain("3. 4/3(土) 午後 深川");
     expect(reminded).toEqual(["r1"]);
+  });
+
+  it("停止時間帯でも、サイトに触らない再通知は今まで通り送る", async () => {
+    const { deps, sent } = remindSetup(
+      { round: storedRound(), candidates: [stored(1, { recommended: true })] },
+      { isSiteOpen: () => false },
+    );
+    const summary = await runLottery(deps);
+
+    expect(summary).toEqual({ status: "reminded" });
+    expect(sent).toHaveLength(1);
   });
 
   it("もう再通知していれば送らない", async () => {
