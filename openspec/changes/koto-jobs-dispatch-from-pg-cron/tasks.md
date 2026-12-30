@@ -4,8 +4,8 @@
 ## 1. 準備（翔太郎くん）
 
 - [x] 1.1 ブランチ `fix/422-koto-jobs-dispatch-from-pg-cron` を作る
-- [ ] 1.2 翔太郎くんが GitHub で fine-grained PAT を作る。Repository access は `High-Q/high-q-volleyball` だけ、Permissions は Actions: Read and write だけ（Metadata: Read は自動で付く）。名前は `koto-pg-cron-dispatch` 程度、期限は選べる最長にして日付を控える
-- [ ] 1.3 翔太郎くんが dev の Supabase Dashboard の Vault 画面（Integrations → Vault → Add new secret）で、名前 `koto_github_dispatch_token` として PAT を登録する。SQL Editor で `vault.create_secret` を打つと履歴に値が残るので使わない。値はレムに渡さない
+- [x] 1.2 翔太郎くんが GitHub で fine-grained PAT を作る。Repository access は `High-Q/high-q-volleyball` だけ、Permissions は Actions: Read and write だけ（Metadata: Read は自動で付く）。名前は `koto-pg-cron-dispatch` 程度、期限は選べる最長にして日付を控える（→ 翔太郎くんの判断で無期限。2026-12-31 作成）
+- [x] 1.3 翔太郎くんが dev の Supabase Dashboard の Vault 画面（Integrations → Vault → Add new secret）で、名前 `koto_github_dispatch_token` として PAT を登録する。SQL Editor で `vault.create_secret` を打つと履歴に値が残るので使わない。値はレムに渡さない
 
 ## 2. Supabase（dev だけに流す SQL）
 
@@ -40,7 +40,7 @@
 
 ## 5. docs
 
-- [ ] 5.1 `docs/03-アーキテクチャ/03-インフラ・CICD構成.md` の court crawler の記述を直す: 起動は dev の pg_cron → workflow_dispatch（3 本の定時実行と時刻）、`supabase/ops/koto-dispatch/` の流し方と順番（`01_setup` → マージ後に `02_schedule`）、Vault の秘密の名前と PAT の権限・期限の日付（翔太郎くんが 1.2 で控えた日付）、Sentry の Cron Monitor `court-crawler-koto`、確認（`verify.sql`）と戻し方（`03_unschedule.sql` + ワークフローの revert）、dev を作り直したら流し直すこと
+- [x] 5.1 `docs/03-アーキテクチャ/03-インフラ・CICD構成.md` の court crawler の記述を直す: 起動は dev の pg_cron → workflow_dispatch（3 本の定時実行と時刻）、`supabase/ops/koto-dispatch/` の流し方と順番（`01_setup` → マージ後に `02_schedule`）、Vault の秘密の名前と PAT の権限・期限の日付（翔太郎くんが 1.2 で控えた日付）、Sentry の Cron Monitor `court-crawler-koto`、確認（`verify.sql`）と戻し方（`03_unschedule.sql` + ワークフローの revert）、dev を作り直したら流し直すこと
 
 ## 6. 最終確認（マージ前）
 

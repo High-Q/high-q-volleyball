@@ -495,11 +495,12 @@ pnpm exec supabase db query --linked --file supabase/ops/koto-dispatch/03_unsche
 
 | Vault の名前 | 値 | 期限 |
 |---|---|---|
-| `koto_github_dispatch_token` | fine-grained personal access token（対象: このリポジトリのみ・権限: Actions の Read and write のみ）。LINE 返信窓口の `KOTO_GITHUB_DISPATCH_TOKEN` とは別のトークン | TODO(#422 1.2): 作成時に記入 |
+| `koto_github_dispatch_token` | fine-grained personal access token（対象: このリポジトリのみ・権限: Actions の Read and write のみ）。LINE 返信窓口の `KOTO_GITHUB_DISPATCH_TOKEN` とは別のトークン 無期限（2026-12-31 作成・トークン名 `koto-pg-cron-dispatch`） |
 
 - 登録・更新は翔太郎くんが dev の Supabase Dashboard の Vault 画面（Integrations → Vault）から行う。SQL Editor で `vault.create_secret` を打つと履歴に値が残るので使わない
 - トークンは関数が呼ばれるたびに Vault から読む。定時実行の記録（`cron.job`・`cron.job_run_details`）にはトークンは入らない
-- 期限が切れると起動が止まり、下の見張りが知らせる。更新したら上の期限を書き換える
+- 無期限なので期限切れでは止まらない。代わりに、漏れた疑いがあれば GitHub でトークンを取り消し、作り直して Vault の値を差し替える（権限はこのリポジトリの Actions の起動だけで、起動されるのは master のコードと決まった入力だけ）
+- 取り消し・差し替えの途中は起動が止まり、下の見張りが知らせる
 
 ### 途絶えの見張り（Sentry Cron Monitor）
 
