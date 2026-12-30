@@ -29,8 +29,8 @@
 
 ## 3. 空き枠チェック（コード・TDD）
 
-- [ ] 3.1 `src/notify/cron-monitor.ts` を作る。`startCrawlCheckIn({ enabled }): { finish(status: "ok" | "error"): void }` を export する。`enabled` が `true` なら `Sentry.captureCheckIn({ monitorSlug, status: "in_progress" }, monitorConfig)` を送り、`finish` で同じ `checkInId` に `ok` / `error` を送る。`false` なら何も送らない。見張りの設定は定数にする: slug `court-crawler-koto`、schedule は crontab `*/20 6-23 * * *`・timezone `Asia/Tokyo`、`checkinMargin` 10 分、`maxRuntime` 15 分、`failureIssueThreshold` 3（約 1 時間来なければ Issue）、`recoveryThreshold` 1。テスト（`cron-monitor.spec.ts`・`@sentry/node` を `vi.mock`）: 有効なら始まりと成功を同じ checkInId と設定で送る / 失敗なら `error` を送る / 無効なら何も送らない / `finish` を 2 回呼んでも 2 回目は送らない
-- [ ] 3.2 `src/run/koto.ts` の `main` で、停止時間帯の判定のあと・ブラウザを起動する前に `startCrawlCheckIn({ enabled: !!process.env.KOTO_SENTRY_DSN && !!process.env.KOTO_CRAWL_SCHEDULED })` を呼ぶ。crawl が最後まで終われば `ok`、例外で終われば `error` を送ってから `flushSentry` する。LINE の配信確認（`KOTO_TEST_LINE`）と停止時間帯の実行では呼ばない。冒頭のコメントの「GitHub Actions（schedule）から」を「pg_cron の定時実行が起動する GitHub Actions から（#422）」に直す
+- [x] 3.1 `src/notify/cron-monitor.ts` を作る。`startCrawlCheckIn({ enabled }): { finish(status: "ok" | "error"): void }` を export する。`enabled` が `true` なら `Sentry.captureCheckIn({ monitorSlug, status: "in_progress" }, monitorConfig)` を送り、`finish` で同じ `checkInId` に `ok` / `error` を送る。`false` なら何も送らない。見張りの設定は定数にする: slug `court-crawler-koto`、schedule は crontab `*/20 6-23 * * *`・timezone `Asia/Tokyo`、`checkinMargin` 10 分、`maxRuntime` 15 分、`failureIssueThreshold` 3（約 1 時間来なければ Issue）、`recoveryThreshold` 1。テスト（`cron-monitor.spec.ts`・`@sentry/node` を `vi.mock`）: 有効なら始まりと成功を同じ checkInId と設定で送る / 失敗なら `error` を送る / 無効なら何も送らない / `finish` を 2 回呼んでも 2 回目は送らない
+- [x] 3.2 `src/run/koto.ts` の `main` で、停止時間帯の判定のあと・ブラウザを起動する前に `startCrawlCheckIn({ enabled: !!process.env.KOTO_SENTRY_DSN && !!process.env.KOTO_CRAWL_SCHEDULED })` を呼ぶ。crawl が最後まで終わり照会できていれば（`summary.ok`）`ok`、照会の失敗や例外で終われば `error` を送ってから `flushSentry` する。LINE の配信確認（`KOTO_TEST_LINE`）と停止時間帯の実行では呼ばない。冒頭のコメントの「GitHub Actions（schedule）から」を「pg_cron の定時実行が起動する GitHub Actions から（#422）」に直す
 
 ## 4. ワークフロー
 
