@@ -44,7 +44,7 @@
 
 ## 6. 最終確認（マージ前）
 
-- [ ] 6.1 `pnpm --filter @high-q/court-crawler test` / `pnpm -r lint` / `pnpm -r typecheck` を通す
+- [x] 6.1 `pnpm --filter @high-q/court-crawler test` / `pnpm -r lint` / `pnpm -r typecheck` を通す
 - [ ] 6.2 feature ブランチを push し、dev で `select koto_ops.dispatch_workflow('court-crawler-koto.yml', '{"scheduled":"true","reason":"#422 疎通確認"}', 'fix/422-koto-jobs-dispatch-from-pg-cron')` を流す（JST 6〜24 時に行う）。`verify.sql` で GitHub の返事が 204、feature ブランチで空き枠チェックが動いて成功すること、Sentry に Cron Monitor `court-crawler-koto` ができて成功の報告が載ることを（Sentry MCP の `find_monitors` で）確かめる。見張りができなければ design の Open Questions に従い翔太郎くんと相談する
 - [ ] 6.3 同じく `court-lottery-koto.yml` を `{"scheduled":"true","mode":"notify","print_only":"true","reason":"#422 疎通確認"}` で feature ブランチに起動し、日付の判定に従って動くこと（前日・末日ならログに一覧が出る／それ以外の日は何もせず成功）を確かめる。LINE には送らない
 - [ ] 6.4 Sentry の court-crawler プロジェクトのアラートで、Cron Monitor の Issue がメールで届く設定になっているか（`find_alert_rules`）を確かめる。足りなければ、作る前に翔太郎くんに確認する
