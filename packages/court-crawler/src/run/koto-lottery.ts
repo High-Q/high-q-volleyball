@@ -1,7 +1,8 @@
 /**
  * 江東区スポーツネット 体育館抽選の候補づくりのエントリポイント（composition root・#398）。
- * GitHub Actions（毎月 28〜31 日 20:05 JST）から `tsx src/run/koto-lottery.ts` で実行する。
- * 末日でなければ何もしない（手動実行は KOTO_LOTTERY_FORCE=1 で日付に関係なく動く）。
+ * pg_cron の定時実行（27〜31 日の 20:05 JST・28〜31 日の 22:35 JST）が起動する GitHub Actions から
+ * `tsx src/run/koto-lottery.ts` で実行する（#422）。定時実行では前日・末日でなければ何もしない
+ * （手動実行は KOTO_LOTTERY_FORCE=1 で日付に関係なく動く）。
  * 秘密は環境変数（GitHub Secrets）から読み、コード・ログ・LINE 本文に出さない。
  * 本機能は申込を行わない（抽選の枠を読んで知らせるだけ）。
  *

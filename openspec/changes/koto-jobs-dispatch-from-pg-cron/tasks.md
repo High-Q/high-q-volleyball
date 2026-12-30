@@ -34,9 +34,9 @@
 
 ## 4. ワークフロー
 
-- [ ] 4.1 `.github/workflows/court-crawler-koto.yml`: `schedule` を外す。`on:` の上のコメントを「起動は dev の Supabase の pg_cron（JST 6:00〜23:40 の 20 分ごと・`supabase/ops/koto-dispatch/`）からの workflow_dispatch。GitHub の定期実行は間引かれるため使わない（#422）。停止時間帯に始まった手動実行はジョブの中でサイトに触らず終える（#421）」に書き換える。入力 `scheduled`（choice `"false"` / `"true"`、既定 `"false"`、説明「pg_cron の定時実行からの起動（手動では false のまま）」）を足し、env `KOTO_CRAWL_SCHEDULED: ${{ github.event.inputs.scheduled == 'true' && '1' || '' }}` を足す。job summary の Trigger を、定時実行なら `pg_cron 定時実行` と出す
-- [ ] 4.2 `.github/workflows/court-lottery-koto.yml`: `schedule` を外し、先頭のコメントを「起動は dev の Supabase の pg_cron（27〜31 日の 20:05 は notify、28〜31 日の 22:35 は remind）からの workflow_dispatch。前日・末日の判定はスクリプトが行う（#422）」に書き換える。入力 `scheduled` を 4.1 と同じ形で足す。`KOTO_LOTTERY_MODE` は `github.event.inputs.mode == 'remind'` だけで決める。`KOTO_LOTTERY_FORCE` は `github.event.inputs.scheduled != 'true' && '1' || ''`（定時実行のときだけ日付の判定に従う）。concurrency のコメント（「空き枠 crawl は timeout 15 分で必ず終わるため…」）は今のままで正しいことを確かめる
-- [ ] 4.3 `src/run/koto-lottery.ts` 冒頭のコメントの起動の説明（「前日と末日の 20:05」「手動実行は KOTO_LOTTERY_FORCE=1」）を、pg_cron からの定時実行と手動実行の違いに合わせて直す
+- [x] 4.1 `.github/workflows/court-crawler-koto.yml`: `schedule` を外す。`on:` の上のコメントを「起動は dev の Supabase の pg_cron（JST 6:00〜23:40 の 20 分ごと・`supabase/ops/koto-dispatch/`）からの workflow_dispatch。GitHub の定期実行は間引かれるため使わない（#422）。停止時間帯に始まった手動実行はジョブの中でサイトに触らず終える（#421）」に書き換える。入力 `scheduled`（choice `"false"` / `"true"`、既定 `"false"`、説明「pg_cron の定時実行からの起動（手動では false のまま）」）を足し、env `KOTO_CRAWL_SCHEDULED: ${{ github.event.inputs.scheduled == 'true' && '1' || '' }}` を足す。job summary の Trigger を、定時実行なら `pg_cron 定時実行` と出す
+- [x] 4.2 `.github/workflows/court-lottery-koto.yml`: `schedule` を外し、先頭のコメントを「起動は dev の Supabase の pg_cron（27〜31 日の 20:05 は notify、28〜31 日の 22:35 は remind）からの workflow_dispatch。前日・末日の判定はスクリプトが行う（#422）」に書き換える。入力 `scheduled` を 4.1 と同じ形で足す。`KOTO_LOTTERY_MODE` は `github.event.inputs.mode == 'remind'` だけで決める。`KOTO_LOTTERY_FORCE` は `github.event.inputs.scheduled != 'true' && '1' || ''`（定時実行のときだけ日付の判定に従う）。concurrency のコメント（「空き枠 crawl は timeout 15 分で必ず終わるため…」）は今のままで正しいことを確かめる
+- [x] 4.3 `src/run/koto-lottery.ts` 冒頭のコメントの起動の説明（「前日と末日の 20:05」「手動実行は KOTO_LOTTERY_FORCE=1」）を、pg_cron からの定時実行と手動実行の違いに合わせて直す
 
 ## 5. docs
 
