@@ -45,9 +45,9 @@
 ## 6. 最終確認（マージ前）
 
 - [x] 6.1 `pnpm --filter @high-q/court-crawler test` / `pnpm -r lint` / `pnpm -r typecheck` を通す
-- [ ] 6.2 feature ブランチを push し、dev で `select koto_ops.dispatch_workflow('court-crawler-koto.yml', '{"scheduled":"true","reason":"#422 疎通確認"}', 'fix/422-koto-jobs-dispatch-from-pg-cron')` を流す（JST 6〜24 時に行う）。`verify.sql` で GitHub の返事が 204、feature ブランチで空き枠チェックが動いて成功すること、Sentry に Cron Monitor `court-crawler-koto` ができて成功の報告が載ることを（Sentry MCP の `find_monitors` で）確かめる。見張りができなければ design の Open Questions に従い翔太郎くんと相談する
+- [ ] 6.2 （経路は 2026-12-31 4:32 に確認済み: dev の関数 → GitHub 204 → feature ブランチで起動・停止時間帯のため照会せず成功・Trigger は pg_cron 定時実行・ログにトークンなし。見張りの確認は 6:00 以降）feature ブランチを push し、dev で `select koto_ops.dispatch_workflow('court-crawler-koto.yml', '{"scheduled":"true","reason":"#422 疎通確認"}', 'fix/422-koto-jobs-dispatch-from-pg-cron')` を流す（JST 6〜24 時に行う）。`verify.sql` で GitHub の返事が 204、feature ブランチで空き枠チェックが動いて成功すること、Sentry に Cron Monitor `court-crawler-koto` ができて成功の報告が載ることを（Sentry MCP の `find_monitors` で）確かめる。見張りができなければ design の Open Questions に従い翔太郎くんと相談する
 - [ ] 6.3 同じく `court-lottery-koto.yml` を `{"scheduled":"true","mode":"notify","print_only":"true","reason":"#422 疎通確認"}` で feature ブランチに起動し、日付の判定に従って動くこと（前日・末日ならログに一覧が出る／それ以外の日は何もせず成功）を確かめる。LINE には送らない
-- [ ] 6.4 Sentry の court-crawler プロジェクトのアラートで、Cron Monitor の Issue がメールで届く設定になっているか（`find_alert_rules`）を確かめる。足りなければ、作る前に翔太郎くんに確認する
+- [x] 6.4 Sentry の court-crawler プロジェクトのアラートで、Cron Monitor の Issue がメールで届く設定になっているか（`find_alert_rules`）を確かめる。足りなければ、作る前に翔太郎くんに確認する（→ court-crawler プロジェクトに「Send a notification for high priority issues」= 高優先度の新規・既存 Issue を Issue owners / 有効メンバーにメール、がある。Cron Monitor の失敗 Issue は高優先度で作られるため追加不要）
 - [ ] 6.5 動作確認の結果（6.2〜6.4）と出荷の順番（7 章）を翔太郎くんに伝え、OK をもらってから PR を作る
 
 ## 7. 出荷後
