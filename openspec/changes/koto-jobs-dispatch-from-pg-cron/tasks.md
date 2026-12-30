@@ -9,7 +9,7 @@
 
 ## 2. Supabase（dev だけに流す SQL）
 
-- [ ] 2.1 `supabase/ops/koto-dispatch/01_setup.sql` を作る。何度流しても同じ状態になるように書く
+- [x] 2.1 `supabase/ops/koto-dispatch/01_setup.sql` を作る。何度流しても同じ状態になるように書く
   - 拡張 `pg_cron` と `pg_net` を Supabase の手順どおりに有効にする（`create extension if not exists`）
   - スキーマ `koto_ops` を作る（Data API の公開スキーマに入れない）。`revoke all on schema koto_ops from public, anon, authenticated, service_role`
   - 関数 `koto_ops.dispatch_workflow(p_workflow text, p_inputs jsonb, p_ref text default 'master') returns bigint` を `security definer`・`set search_path = ''` で作る
@@ -18,14 +18,14 @@
     - `net.http_post` で `https://api.github.com/repos/High-Q/high-q-volleyball/actions/workflows/<p_workflow>/dispatches` に `{"ref": p_ref, "inputs": p_inputs}` を送る。ヘッダは LINE 返信窓口の `dispatchApplyJob` と同じ（`Accept` / `Authorization: Bearer` / `X-GitHub-Api-Version: 2022-11-28` / `Content-Type`）。timeout は 10 秒。pg_net の request id を返す
   - `revoke all on function ... from public, anon, authenticated, service_role`。実行できるのは所有者（postgres）だけにする
   - 先頭にこのファイルが dev 専用であること（prd に流さない・migration にしない理由は design 決定 2）と、`-- ROLLBACK:` の手順（`03_unschedule.sql` を流す → 関数とスキーマを drop）をコメントで書く
-- [ ] 2.2 `supabase/ops/koto-dispatch/02_schedule.sql` を作る。`cron.schedule(<名前>, <cron>, <コマンド>)` を名前つきで登録する（同じ名前なら上書きされるので何度流しても同じ）
+- [x] 2.2 `supabase/ops/koto-dispatch/02_schedule.sql` を作る。`cron.schedule(<名前>, <cron>, <コマンド>)` を名前つきで登録する（同じ名前なら上書きされるので何度流しても同じ）
   - `koto-court-crawl`: `*/20 21-23,0-14 * * *`（UTC）→ `court-crawler-koto.yml` に `{"scheduled": "true", "reason": "pg_cron 定時実行 (#422)"}`
   - `koto-lottery-notify`: `5 11 27-31 * *` → `court-lottery-koto.yml` に `{"scheduled": "true", "mode": "notify", "reason": "pg_cron 定時実行 (#422)"}`
   - `koto-lottery-remind`: `35 13 28-31 * *` → `court-lottery-koto.yml` に `{"scheduled": "true", "mode": "remind", "reason": "pg_cron 定時実行 (#422)"}`
   - 先頭に「ワークフローの変更（`scheduled` 入力）がマージされてから流す。先に流すと GitHub が 422 で断る」と書く
-- [ ] 2.3 `supabase/ops/koto-dispatch/03_unschedule.sql`（戻し用）: 3 つの定時実行を、あれば外す（`cron.job` を名前で見て `cron.unschedule`）
-- [ ] 2.4 `supabase/ops/koto-dispatch/verify.sql`（確認用）: 3 つの定時実行の登録内容（名前・cron・有効か）、直近 24 時間の実行記録（`cron.job_run_details` の時刻・成否・メッセージ）、直近の GitHub の返事（`net._http_response` の時刻・状態コード・エラー・本文の先頭 200 文字）を出す。トークンや送信ヘッダは出さない
-- [ ] 2.5 dev に `01_setup.sql` を流す（`pnpm exec supabase db query --linked --file supabase/ops/koto-dispatch/01_setup.sql`）。許可していないワークフロー名（例 `ci.yml`）で関数を呼ぶと例外になることを確かめる
+- [x] 2.3 `supabase/ops/koto-dispatch/03_unschedule.sql`（戻し用）: 3 つの定時実行を、あれば外す（`cron.job` を名前で見て `cron.unschedule`）
+- [x] 2.4 `supabase/ops/koto-dispatch/verify.sql`（確認用）: 3 つの定時実行の登録内容（名前・cron・有効か）、直近 24 時間の実行記録（`cron.job_run_details` の時刻・成否・メッセージ）、直近の GitHub の返事（`net._http_response` の時刻・状態コード・エラー・本文の先頭 200 文字）を出す。トークンや送信ヘッダは出さない
+- [x] 2.5 dev に `01_setup.sql` を流す（`pnpm exec supabase db query --linked --file supabase/ops/koto-dispatch/01_setup.sql`）。許可していないワークフロー名（例 `ci.yml`）で関数を呼ぶと例外になることを確かめる
 
 ## 3. 空き枠チェック（コード・TDD）
 
