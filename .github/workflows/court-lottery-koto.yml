@@ -38,6 +38,23 @@ on:
         options:
           - "false"
           - "true"
+      # ---- 【一時】#400 tasks 2.1 の結果の画面の診断。PR 前に消す（tasks 2.6） ----
+      result_diagnose:
+        description: "【一時】抽選の結果の画面の診断（on のときは候補通知の代わりに診断だけ動く）"
+        required: false
+        default: "off"
+        type: choice
+        options:
+          - "off"
+          - "on"
+      result_links:
+        description: "【一時】申込一覧のあとに開くメニューのリンク名（; 区切り・完全一致）"
+        required: false
+        default: ""
+      diag_pubkey:
+        description: "【一時】診断の出力を暗号化する公開鍵（PEM の base64・必須）"
+        required: false
+        default: ""
 
 # 空き枠 crawl と同じグループで直列化する（同じアカウントで同時にログインしない）。
 # 空き枠 crawl は timeout 15 分で必ず終わるため、こちらの pending が 20 分以上待たされて
@@ -109,4 +126,13 @@ jobs:
         run: pnpm --filter @high-q/court-crawler exec playwright install --with-deps chromium
 
       - name: Run koto lottery
+        if: ${{ github.event.inputs.result_diagnose != 'on' }}
         run: pnpm --filter @high-q/court-crawler lottery:koto
+
+      # 【一時】#400 tasks 2.1。PR 前に消す（tasks 2.6）。
+      - name: Diagnose koto lottery result screen (temporary)
+        if: ${{ github.event.inputs.result_diagnose == 'on' }}
+        env:
+          KOTO_RESULT_LINKS: ${{ github.event.inputs.result_links }}
+          KOTO_DIAG_PUBKEY: ${{ github.event.inputs.diag_pubkey }}
+        run: pnpm --filter @high-q/court-crawler lottery:result-diagnose
