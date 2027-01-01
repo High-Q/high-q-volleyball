@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyResultStatus, needsEveReminder, resultRowsIn, toResultRow } from "./result.js";
+import { classifyResultStatus, needsEveReminder, resultRowsIn } from "./result.js";
 import type { LotteryResultRow, LotteryResultStatus } from "./types.js";
 
 function row(monthDay: string, result: LotteryResultStatus, status = "（表記）"): LotteryResultRow {
@@ -10,18 +10,6 @@ describe("classifyResultStatus", () => {
   it("対応表にない表記は unknown", () => {
     expect(classifyResultStatus("見たことのない表記")).toBe("unknown");
     expect(classifyResultStatus("")).toBe("unknown");
-  });
-});
-
-describe("toResultRow", () => {
-  it("画面の表記を残して状態を付ける（状態の列がなければ空の表記で unknown）", () => {
-    expect(toResultRow({ monthDay: "04/17(土)", time: "13:00～17:00", roomText: "深川" })).toEqual({
-      monthDay: "04/17(土)",
-      time: "13:00～17:00",
-      roomText: "深川",
-      status: "",
-      result: "unknown",
-    });
   });
 });
 

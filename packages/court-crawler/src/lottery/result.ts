@@ -6,7 +6,7 @@
  */
 import { isActiveApplication } from "./applied.js";
 import type { TargetMonth } from "./format.js";
-import type { LotteryResultRow, LotteryResultStatus, SlotView } from "./types.js";
+import type { LotteryResultRow, LotteryResultStatus } from "./types.js";
 
 /** 画面の状態の表記（空白を除いたもの）→ 状態。spike（design「spike 結果」）で見た表記だけ。 */
 const RESULT_STATUS_BY_TEXT: ReadonlyMap<string, LotteryResultStatus> = new Map([]);
@@ -14,12 +14,6 @@ const RESULT_STATUS_BY_TEXT: ReadonlyMap<string, LotteryResultStatus> = new Map(
 /** 画面の状態の表記から状態を決める。表にない表記は `unknown`。 */
 export function classifyResultStatus(text: string): LotteryResultStatus {
   return RESULT_STATUS_BY_TEXT.get(text.replace(/[\s　]+/g, "")) ?? "unknown";
-}
-
-/** 画面の行（状態の表記つき）に状態を付ける。 */
-export function toResultRow(v: SlotView): LotteryResultRow {
-  const status = v.status ?? "";
-  return { ...v, status, result: classifyResultStatus(status) };
 }
 
 /** 日付の表記（`04/17(土)` / `2027/04/17`）の年と月。読めなければ null。 */
