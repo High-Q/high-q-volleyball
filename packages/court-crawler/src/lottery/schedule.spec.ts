@@ -4,6 +4,9 @@ import {
   lastDayOfMonthJst,
   lotteryApplyDeadline,
   lotteryReplyDeadline,
+  lotteryResultDeadline,
+  lotteryResultRunKind,
+  lotteryResultTargetMonth,
   lotteryRunKind,
   lotteryTargetMonth,
   toJstYmd,
@@ -135,5 +138,64 @@ describe("lotteryReplyDeadline / lotteryApplyDeadline", () => {
     expect(lotteryApplyDeadline(new Date("2026-12-31T23:00:00Z")).toISOString()).toBe(
       "2027-01-31T15:00:00.000Z",
     );
+  });
+});
+
+/** JST の y-m-d 8:05（pg_cron の当選確認の起動時刻）。UTC では前の日の 23:05。 */
+function jst0805(y: number, m: number, d: number): Date {
+  return new Date(Date.UTC(y, m - 1, d, 8, 5) - 9 * 60 * 60 * 1000);
+}
+
+describe("lotteryResultRunKind", () => {
+  it("1 月は 4 日が初日・6 日が前日・2 日は何もしない", () => {
+    expect(lotteryResultRunKind(jst0805(2027, 1, 2))).toBeNull();
+    expect(lotteryResultRunKind(jst0805(2027, 1, 4))).toBe("first");
+    expect(lotteryResultRunKind(jst0805(2027, 1, 6))).toBe("eve");
+  });
+
+  it("2〜12 月は 2 日が初日・6 日が前日・4 日は何もしない", () => {
+    expect(lotteryResultRunKind(jst0805(2027, 2, 2))).toBe("first");
+    expect(lotteryResultRunKind(jst0805(2027, 2, 4))).toBeNull();
+    expect(lotteryResultRunKind(jst0805(2027, 2, 6))).toBe("eve");
+    expect(lotteryResultRunKind(jst0805(2027, 12, 2))).toBe("first");
+    expect(lotteryResultRunKind(jst0805(2027, 12, 6))).toBe("eve");
+  });
+
+  it("期間の最終日（7 日）やほかの日は何もしない", () => {
+    expect(lotteryResultRunKind(jst0805(2027, 1, 7))).toBeNull();
+    expect(lotteryResultRunKind(jst0805(2027, 3, 1))).toBeNull();
+    expect(lotteryResultRunKind(jst0805(2027, 3, 3))).toBeNull();
+    expect(lotteryResultRunKind(jst0805(2027, 3, 5))).toBeNull();
+  });
+
+  it("UTC では前の日の 23:05 でも JST の日付で判定する", () => {
+    // 2027-02-02 08:05 JST = 2027-02-01 23:05 UTC
+    expect(lotteryResultRunKind(new Date("2027-02-01T23:05:00Z"))).toBe("first");
+    // 2027-01-04 08:05 JST = 2027-01-03 23:05 UTC
+    expect(lotteryResultRunKind(new Date("2027-01-03T23:05:00Z"))).toBe("first");
+  });
+});
+
+describe("lotteryResultTargetMonth", () => {
+  it("JST の今月の 3 か月後", () => {
+    expect(lotteryResultTargetMonth(jst0805(2027, 1, 4))).toEqual({ year: 2027, month: 4 });
+    expect(lotteryResultTargetMonth(jst0805(2027, 2, 2))).toEqual({ year: 2027, month: 5 });
+  });
+
+  it("10〜12 月は翌年の月", () => {
+    expect(lotteryResultTargetMonth(jst0805(2027, 10, 2))).toEqual({ year: 2028, month: 1 });
+    expect(lotteryResultTargetMonth(jst0805(2027, 12, 6))).toEqual({ year: 2028, month: 3 });
+  });
+
+  it("UTC では前月の末日でも JST の月で決める", () => {
+    // UTC 2027-01-31 23:05 = JST 2027-02-01 08:05
+    expect(lotteryResultTargetMonth(new Date("2027-01-31T23:05:00Z"))).toEqual({ year: 2027, month: 5 });
+  });
+});
+
+describe("lotteryResultDeadline", () => {
+  it("今月の 7 日 24:00 JST（= 8 日 0:00 JST = 7 日 15:00 UTC）", () => {
+    expect(lotteryResultDeadline(jst0805(2027, 1, 4)).toISOString()).toBe("2027-01-07T15:00:00.000Z");
+    expect(lotteryResultDeadline(jst0805(2027, 2, 6)).toISOString()).toBe("2027-02-07T15:00:00.000Z");
   });
 });

@@ -72,3 +72,43 @@ export function lotteryReplyDeadline(now: Date): Date {
 export function lotteryApplyDeadline(now: Date): Date {
   return lastDayAtJst(now, 24, 0);
 }
+
+/**
+ * 当選確認期間（#400）。抽選の日（利用月の 3 か月前の 1 日）の翌日から 7 日 24 時までに、
+ * 当選した枠の利用申請をしないと当選は無効になる（公社「スポーツ施設の予約方法」）。
+ * 1 月だけは 4 日から（年始のため）。
+ */
+const RESULT_MONTHS_AHEAD = 3;
+const RESULT_LAST_DAY = 7;
+/** 期限の前日のお知らせを送る日。 */
+const RESULT_EVE_DAY = RESULT_LAST_DAY - 1;
+
+/** 当選確認期間の初日（1 月は 4 日・それ以外は 2 日）。 */
+function resultFirstDay(month: number): number {
+  return month === 1 ? 4 : 2;
+}
+
+/**
+ * 当選確認のお知らせの定期起動での動き方（#400）。JST で初日なら `first`、期限の前日（6 日）なら
+ * `eve`、それ以外は `null`（何もしない）。cron は「1 月だけ 4 日」を書けないため、2・4・6 日に
+ * 起動してこの判定で決める。
+ */
+export function lotteryResultRunKind(now: Date): "first" | "eve" | null {
+  const { month, day } = toJstYmd(now);
+  if (day === resultFirstDay(month)) return "first";
+  if (day === RESULT_EVE_DAY) return "eve";
+  return null;
+}
+
+/** 当選確認の対象月（JST の今月 + 3 か月。抽選の日の月から数える）。 */
+export function lotteryResultTargetMonth(now: Date): { year: number; month: number } {
+  const { year, month } = toJstYmd(now);
+  const index = year * 12 + (month - 1) + RESULT_MONTHS_AHEAD;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** 利用申請の期限（JST の今月 7 日の 24:00）。 */
+export function lotteryResultDeadline(now: Date): Date {
+  const { year, month } = toJstYmd(now);
+  return new Date(Date.UTC(year, month - 1, RESULT_LAST_DAY, 24, 0) - JST_OFFSET_MS);
+}
