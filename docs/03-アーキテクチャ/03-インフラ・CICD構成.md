@@ -120,19 +120,28 @@ Render Static Site はデフォルトで完全公開され、URL (`<service-name
 
 ### ワークフロー構成
 
-`.github/workflows/ci.yml` で `install` ジョブ完了後に **typecheck / lint / test / build / e2e の 5 ジョブを並列実行**する。
+`.github/workflows/ci.yml` で `install` ジョブ完了後に **typecheck / lint / test / build / e2e / static-checks / migration-safety の 7 ジョブを並列実行**する。
 
 ```
 [install] (pnpm store キャッシュ + frozen-lockfile install)
    ↓ needs
-   ├── [typecheck]  pnpm -r typecheck
-   ├── [lint]       pnpm --filter @high-q/lp lint
-   ├── [test]       pnpm -r test
-   ├── [build]      pnpm -r build
-   └── [e2e]        Playwright (PR=smoke / master=full、ブラウザ cache あり、失敗時 artifact upload)
+   ├── [typecheck]         pnpm -r typecheck
+   ├── [lint]              全アプリの ESLint + admin / reservation の stylelint
+   ├── [test]              pnpm -r test:coverage（coverage threshold あり）
+   ├── [build]             pnpm -r build
+   ├── [e2e]               Playwright (PR=smoke / master=full、ブラウザ cache あり、失敗時 artifact upload)
+   ├── [static-checks]     service_role grep・dependency-cruiser（FSD の依存方向）・4 状態テスト / E2E 件数（warning）
+   └── [migration-safety]  migration の RLS 網羅・マイナンバー SOP・ロールバック手順コメント（migration の変更がなければ検査を飛ばして緑）
 ```
 
 各 job は独立 runner で動き、1 つが失敗しても他はキャンセルされず最後まで走る（PR で問題を一度に把握できる）。Wall time の実測値は ~75 秒（install 13-17s + 並列 max ≈ e2e 40-60s、cache hit 後）。
+
+ci.yml とは別に、次の 2 つが PR で動く。
+
+| チェック | 動かしているもの | 対象 |
+|---|---|---|
+| `CodeQL` | GitHub の code scanning（default setup。ワークフローファイルはない） | Actions と JavaScript / TypeScript。PR・master への push・週 1 回 |
+| `dry-run (PR diff against prd)` | `.github/workflows/db-push-prd.yml` | `supabase/migrations/**` を触る PR のみ（後述の「prd 自動 db push ワークフロー」） |
 
 ### トリガー
 
@@ -167,7 +176,12 @@ concurrency:
 
 ### 必須 CI チェック（PR 必須条件）
 
-PR は `typecheck` / `lint` / `test` / `build` / `e2e` の 5 ジョブすべてがパスするまでマージ不可とする（GitHub ブランチ保護で設定、後述）。`e2e` は PR では smoke のみ（`@smoke` タグ）、master push ではフル E2E を実行する。
+PR は次の 9 件すべてがパスするまでマージ不可とする（GitHub ブランチ保護で設定、後述）。`e2e` は PR では smoke のみ（`@smoke` タグ）、master push ではフル E2E を実行する。
+
+- ci.yml の 8 ジョブ: `install` / `typecheck` / `lint` / `test` / `build` / `e2e` / `static-checks` / `migration-safety`
+- `CodeQL`（code scanning）
+
+`dry-run` は必須にしない。migration を触る PR でしか起動しないため、必須にすると migration を触らない PR ではチェックが永遠に来ず、マージできなくなる。`migration-safety` は毎回起動し、migration の変更がなければ検査を飛ばして緑になるので、必須にできる。
 
 ---
 
@@ -183,7 +197,7 @@ PR は `typecheck` / `lint` / `test` / `build` / `e2e` の 5 ジョブすべて�
 | Require approvals | 0（個人開発のため） | - |
 | Dismiss stale pull request approvals | ✅ ON | 再レビュー担保 |
 | Require status checks to pass | ✅ ON | CI 必須 |
-| Required status checks | `lint`, `typecheck`, `test`, `build`, `e2e` | 全チェック必須 |
+| Required status checks | `install`, `typecheck`, `lint`, `test`, `build`, `e2e`, `static-checks`, `migration-safety`, `CodeQL` | 9 件すべて必須（`dry-run` を外す理由は上の「必須 CI チェック」） |
 | Require branches to be up to date | ✅ ON | マージ前に最新化 |
 | Do not allow bypassing the above settings | ✅ ON | 管理者も例外なし |
 | Allow force pushes | ❌ OFF | 履歴破壊を防ぐ |
@@ -197,22 +211,66 @@ PR は `typecheck` / `lint` / `test` / `build` / `e2e` の 5 ジョブすべて�
 4. Branch name pattern: `master`
 5. 上記の項目をすべて設定して **Create** をクリック
 
-### 推奨追加設定
+ルールセット（Settings → Rules）は使っていない。classic の branch protection rule だけで運用している。
 
-**Dependabot（セキュリティアップデート自動化）**:
-1. Settings → Security → Code security and analysis
-2. **Dependabot security updates** を Enable
+### 設定の確認
 
-**Dependabot 設定ファイル**（`.github/dependabot.yml` を作成）:
-```yaml
-version: 2
-updates:
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+上の表は 2027-01-01 に API で確かめた実際の設定。設定を変えたときは、同じ PR でこの節も直す。
+
+```bash
+gh api repos/High-Q/high-q-volleyball/branches/master/protection \
+  --jq '{checks: .required_status_checks.contexts, strict: .required_status_checks.strict, enforce_admins: .enforce_admins.enabled}'
 ```
+
+---
+
+## CodeQL（code scanning）
+
+GitHub の default setup で動かしている（ワークフローファイルはない。設定は Settings → Code security → Code scanning）。対象は Actions と JavaScript / TypeScript で、PR・master への push・週 1 回スキャンする。
+
+- PR で **high 以上の新しいアラート**が出ると、必須チェックの `CodeQL` が赤になり、マージできない
+- 本物なら、同じ PR で直す（例: #425 の書式文字列の修正）
+- 誤検知なら、PR 画面のアラート（または Security → Code scanning）から理由を選び、コメントを付けて dismiss する。理由はコードを読んだ人が納得できる具体さで書く
+
+CodeQL は知られた脆弱性の**パターン**を見る。「この人がこのデータを見てよいか」という**意味**の穴（RLS の条件ミス・なりすまし・権限確認漏れなど）は見られないので、該当する PR は作成前に Claude が `/security-review` を回す（`docs/03-アーキテクチャ/05-開発ワークフロー.md`「[4.5] セキュリティレビュー」）。
+
+---
+
+## セキュリティ設定（有効化済み）
+
+Settings → Code security で設定している。2027-01-01 時点の状態:
+
+| 設定 | 状態 | 役割 |
+|---|---|---|
+| Dependabot alerts / security updates | ✅ 有効 | 依存の脆弱性を知らせ、修正 PR を自動で作る |
+| Secret scanning | ✅ 有効 | コミットされた秘密情報（既知の発行元のキー）を検出してアラートを出す |
+| Push protection | ✅ 有効 | 秘密情報を含む push をその場でブロックする |
+| Secret scanning の独自パターン（provider 以外） | ❌ 無効 | - |
+| Secret scanning の有効性チェック | ❌ 無効 | - |
+| Code scanning（CodeQL） | ✅ 有効 | 上の「CodeQL」参照 |
+
+確認コマンド:
+
+```bash
+gh api repos/High-Q/high-q-volleyball --jq .security_and_analysis
+gh api repos/High-Q/high-q-volleyball/code-scanning/default-setup
+```
+
+Dependabot のバージョン更新の設定ファイルは `.github/dependabot.yml`（npm・週 1 回）。
+
+### シークレットのアラートが出たとき
+
+このリポジトリは公開されている。秘密情報がコミットされた時点で、第三者に読まれた前提で動く。**履歴から消す（force push など）だけでは足りない。**
+
+1. **発行元で失効させ、再発行する**（Supabase の API キー・GitHub の PAT・LINE の Channel secret / アクセストークン・Gmail のアプリパスワードなど）
+2. **保管先を新しい値に更新する**: Render Dashboard の環境変数・Supabase の Edge Function Secrets・GitHub の Actions Secrets。値は Claude に共有しない（CLAUDE.md セキュリティルール）
+3. 古い値で動いていた処理（Edge Function・定期ジョブなど）が新しい値で動くことを確かめる
+4. Security → Secret scanning のアラートを「Revoked」で閉じる
+
+### push がブロックされたとき（push protection）
+
+- **本物の秘密情報**: push を通さない。コミットから取り除き（`git commit --amend` や rebase で該当のコミットを直す）、push し直す。まだ公開されていないので失効は必須ではないが、ローカル以外（ログ・チャットなど）に出ていたら失効させる
+- **誤検知・テスト用のダミー値**: ブロック画面のリンクから理由（false positive / used in tests）を選んで通す
 
 ### Dependabot アラートの扱い（#417 で確立）
 
@@ -240,10 +298,6 @@ updates:
 | minimatch 10 系 | @vue/test-utils → js-beautify 2 系 → editorconfig 3 系 / glob 13 系 | **動かない**。editorconfig と glob はどちらも js-beautify のコマンドライン版だけが読み込む（実測） | `tolerable_risk`（下の vue-tsc 経由と同じアラートのため） | js-beautify が editorconfig 4 系・glob 14 系に対応したとき |
 | minimatch 9 系 | vue-tsc 2 系 → @vue/language-core 2 系 | **動く**。`tsconfig` の `vueCompilerOptions` にある属性名のパターン（`dataAttributes` / `htmlAttributes`）と、テンプレートの属性名を照合する。パターンは自分たちの設定（既定値 `aria-*` を含む）で、第三者の入力は届かない | `tolerable_risk` | vue-tsc を 3 系へ上げたとき（3 系は minimatch を使わない）。Issue で対応する |
 | parse5 7 系（Dependabot 未発行） | jsdom 25 系（テスト環境） | **動く**。テストで組み立てた HTML を jsdom が解析する。入力は自分たちのコンポーネントとテストコードのみ | アラートが出たら `tolerable_risk` | jsdom を 27 系以上へ上げたとき（27 系以上は parse5 8 系） |
-
-**Secret scanning**:
-1. Settings → Security → Code security and analysis
-2. **Secret scanning** を Enable
 
 ---
 
