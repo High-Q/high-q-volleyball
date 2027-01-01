@@ -3,7 +3,7 @@
  * 1 つ目の吹き出しの先頭に対象月・締切・おすすめ 2 件・返信の書き方、続けて全件の番号付き一覧。
  * 番号は並べ替えた順そのまま（返信の番号はこの一覧で引く）。
  */
-import { WEEKDAY_JA, dayOfWeekOfDate, parseYmd } from "../core/date.js";
+import { WEEKDAY_JA, dayOfWeekFromYmd, dayOfWeekOfDate, parseYmd } from "../core/date.js";
 import { KOTO_BASE_URL } from "../adapters/koto-sports/config.js";
 import { findLotteryFacility } from "../adapters/koto-sports/lottery-facilities.js";
 import { LINE_MESSAGES_MAX, LINE_TEXT_MAX } from "../notify/line.js";
@@ -15,6 +15,8 @@ import {
   type LotteryApplyOutcome,
   type LotteryApplyStage,
   type LotteryCancelOutcome,
+  type LotteryResultRow,
+  type LotteryResultStage,
   type SlotView,
   type LotteryCandidate,
   type LotteryStage,
@@ -459,4 +461,142 @@ export function maskCurrentApplications(text: string): string {
     out.push(line.includes(" → ") ? "（ログでは伏せています）" : line);
   }
   return out.join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// 当選確認のお知らせ（#400）
+// ---------------------------------------------------------------------------
+
+const RESULT_STAGE_LABEL: Record<LotteryResultStage, string> = {
+  login: "ログイン",
+  navigate: "結果の画面への移動",
+  parse: "結果の読み取り",
+  notify: "LINE 送信",
+};
+
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/**
+ * 利用申請の期限（翌日 0:00 JST の Date）を `1/7(木) 24:00` と書く。
+ * サイトの案内が「7 日 24 時」なので、その書き方に合わせる。
+ */
+export function formatResultDeadline(deadline: Date): string {
+  const day = new Date(deadline.getTime() + JST_OFFSET_MS - 1);
+  const y = day.getUTCFullYear();
+  const m = day.getUTCMonth() + 1;
+  const d = day.getUTCDate();
+  return `${m}/${d}(${WEEKDAY_JA[dayOfWeekFromYmd(y, m, d)]}) 24:00`;
+}
+
+const RESULT_DEADLINE_NOTE = "申請しないと当選は無効になります";
+const RESULT_DECLINE_NOTE = "※ 当選の辞退は取り消しできません。押さないようにしてください。";
+
+function resultSlot(r: LotteryResultRow): string {
+  return `・${appliedSlotLabel(r)}`;
+}
+
+function unknownSection(rows: readonly LotteryResultRow[]): string[] {
+  const unknown = rows.filter((r) => r.result === "unknown");
+  if (unknown.length === 0) return [];
+  return [
+    "",
+    "【読み取れない表記】",
+    ...unknown.map((r) => `${resultSlot(r)} … 状態「${r.status || "（空）"}」`),
+    "当選しているかもしれません。サイトで確かめてください。",
+  ];
+}
+
+/**
+ * 当選確認期間の初日の文面。対象の月・期限・当選（申請の有無つき）・落選・読めない行。
+ * 当選がなければ「当選はありませんでした」、申込がなければその旨を書く。
+ */
+export function formatResultFirstMessage(input: {
+  target: TargetMonth;
+  deadline: Date;
+  rows: readonly LotteryResultRow[];
+}): string {
+  const { rows } = input;
+  const won = rows.filter((r) => r.result === "won_pending" || r.result === "won_requested");
+  const pending = won.filter((r) => r.result === "won_pending");
+  const lost = rows.filter((r) => r.result === "lost");
+  const hasUnknown = rows.some((r) => r.result === "unknown");
+
+  let summary: string;
+  if (rows.length === 0) summary = "この月の抽選の申込はありませんでした。";
+  else if (pending.length > 0) summary = `当選 ${won.length} 件。期限までに、スポーツネットで利用申請をしてください。`;
+  else if (won.length > 0) summary = `当選 ${won.length} 件。すべて利用申請済みです。`;
+  else if (hasUnknown) summary = "状態を読み取れない枠があります。サイトで結果を確かめてください。";
+  else summary = "当選はありませんでした。";
+
+  const lines = [
+    `🏐 体育館抽選の結果（${monthLabel(input.target)}）`,
+    summary,
+    `利用申請の期限: ${formatResultDeadline(input.deadline)}（${RESULT_DEADLINE_NOTE}）`,
+  ];
+  if (won.length > 0) {
+    lines.push(
+      "",
+      "【当選】",
+      ...won.map((r) => `${resultSlot(r)}（${r.result === "won_pending" ? "まだ申請していません" : "申請済み"}）`),
+    );
+  }
+  if (lost.length > 0) lines.push("", "【落選】", ...lost.map(resultSlot));
+  lines.push(...unknownSection(rows));
+  if (rows.length > 0) lines.push("", `▶ ${KOTO_BASE_URL}`, RESULT_DECLINE_NOTE);
+  return lines.join("\n");
+}
+
+/** 期限の前日の文面。まだ申請していない当選と、読めない行だけを書く（送るかは呼び出し側が決める）。 */
+export function formatResultEveMessage(input: {
+  target: TargetMonth;
+  deadline: Date;
+  rows: readonly LotteryResultRow[];
+}): string {
+  const pending = input.rows.filter((r) => r.result === "won_pending");
+  const lines = [
+    `⏰ 明日 ${formatResultDeadline(input.deadline)} が利用申請の期限です（${monthLabel(input.target)}の体育館抽選）`,
+    `${RESULT_DEADLINE_NOTE}。`,
+  ];
+  if (pending.length > 0) lines.push("", "【まだ申請していない当選】", ...pending.map(resultSlot));
+  lines.push(...unknownSection(input.rows), "", `▶ ${KOTO_BASE_URL}`, RESULT_DECLINE_NOTE);
+  return lines.join("\n");
+}
+
+/**
+ * 結果を読み取れなかったときの文面（design 決定 2）。黙らずに期限を知らせ、サイトで確かめてもらう。
+ * 理由に秘密情報（環境変数の値）が混ざっていても `***` に伏せる。
+ */
+export function formatResultFailureMessage(input: {
+  kind: "first" | "eve";
+  target: TargetMonth;
+  deadline: Date;
+  stage: LotteryResultStage;
+  reason: string;
+  secrets: readonly string[];
+}): string {
+  let reason = redactSecrets(input.reason, input.secrets);
+  if (reason.length > REASON_MAX) reason = `${reason.slice(0, REASON_MAX)}…`;
+  const deadline = formatResultDeadline(input.deadline);
+  return [
+    input.kind === "eve"
+      ? `⏰ 明日 ${deadline} が利用申請の期限です（${monthLabel(input.target)}の体育館抽選）`
+      : `⚠️ 体育館抽選の結果（${monthLabel(input.target)}）を読み取れませんでした`,
+    `段階: ${RESULT_STAGE_LABEL[input.stage]}`,
+    `理由: ${reason}`,
+    "",
+    `利用申請の期限: ${deadline}（${RESULT_DEADLINE_NOTE}）`,
+    "当選しているかもしれないので、スポーツネットで結果を確かめてください。",
+    `▶ ${KOTO_BASE_URL}`,
+  ].join("\n");
+}
+
+/**
+ * 当選確認の文面をログに出すとき（KOTO_LOTTERY_PRINT）用に、枠の行（`・` で始まる行）を伏せる。
+ * public な Actions のログにオーナーの申込・当選（日付・施設）を出さないため（design 決定 7）。
+ */
+export function maskResultSlots(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => (line.startsWith("・") ? "・（ログでは伏せています）" : line))
+    .join("\n");
 }
