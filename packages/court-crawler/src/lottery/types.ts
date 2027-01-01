@@ -91,3 +91,23 @@ export type LotteryCancelOutcome =
   | { kind: "cancel_unverified" }
   /** 失敗（段階と、LINE にだけ出す理由）。 */
   | { kind: "cancel_failed"; stage: LotteryApplyStage; reason: string };
+
+/**
+ * 当選確認のお知らせ（#400）の失敗した段階。
+ * login: ログイン / navigate: 結果の画面への移動 / parse: 結果の読み取り / notify: LINE 送信
+ */
+export type LotteryResultStage = "login" | "navigate" | "parse" | "notify";
+
+/**
+ * 抽選の結果の 1 行の状態（#400）。
+ * won_pending: 当選・利用申請がまだ / won_requested: 当選・利用申請済み / lost: 落選 /
+ * unknown: 画面の表記から決められない（当たっているかもしれないものとして扱う）
+ */
+export type LotteryResultStatus = "won_pending" | "won_requested" | "lost" | "unknown";
+
+/** 抽選の結果の 1 行（画面の表記 `status` のまま＋状態）。 */
+export interface LotteryResultRow extends SlotView {
+  /** 画面の状態の表記（LINE の「読み取れない表記」にそのまま載せる）。 */
+  status: string;
+  result: LotteryResultStatus;
+}
