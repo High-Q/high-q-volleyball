@@ -22,6 +22,6 @@
 
 ## 4. PR・後始末
 
-- [ ] 4.1 PR を作成し、`gh pr checks --watch` で CI の必須チェック 9 件（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認）」と「マージ後（アラート 4 件の自動解消・dismiss コメントの更新）」の 2 段で書く
+- [x] 4.1 PR を作成し、`gh pr checks --watch` で CI の必須チェック 9 件（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認）」と「マージ後（アラート 4 件の自動解消・dismiss コメントの更新）」の 2 段で書く
 - [ ] 4.2 マージ後、Dependabot のアラート #294 / #295 / #296 / #297 が fixed になり、open アラートが 0 件であることを確認する。想定外のアラートが残っていたら dismiss せずに報告する
 - [ ] 4.3 dismiss 済みのアラート #247 / #261（minimatch、`tolerable_risk`）を、「js-beautify 経由の経路は #431 で解消し、残るのは vue-tsc 2 系経由のみ」と追記したコメントで dismiss し直す（理由は `tolerable_risk` のまま）
