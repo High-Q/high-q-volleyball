@@ -14,11 +14,11 @@
 
 ## 3. インフラ・CI/CD 構成のドキュメント
 
-- [ ] 3.1 `docs/03-アーキテクチャ/03-インフラ・CICD構成.md` の「ワークフロー構成」の図と説明を、`install` の後に 7 ジョブ（typecheck / lint / test / build / e2e / static-checks / migration-safety）が並列で動く形に直し、CodeQL は ci.yml ではなく GitHub の default setup（Actions と JavaScript / TypeScript・PR / push / 週 1 回）で動くことを添える
-- [ ] 3.2 「必須 CI チェック（PR 必須条件）」と「GitHub ブランチ保護設定」の必須チェックを 9 件（`install` / `typecheck` / `lint` / `test` / `build` / `e2e` / `static-checks` / `migration-safety` / `CodeQL`）に直す。必須にしないもの（`dry-run`）と理由（migration を触る PR でしか起動しないため必須にするとマージできなくなる・`migration-safety` は毎回起動して変更がなければ検査を飛ばすので必須にできる）を書く。設定の確認日（2027-01-01）と確認コマンド（`gh api repos/High-Q/high-q-volleyball/branches/master/protection`）を添える（D5）
-- [ ] 3.3 CodeQL の節を新しく設ける: high 以上の新しいアラートで `CodeQL` チェックが赤になる / 本物なら同じ PR で直す / 誤検知なら PR 画面のアラートから理由をつけて dismiss する / `/security-review` との役割分担（CodeQL はパターン、`/security-review` は意味）
-- [ ] 3.4 「推奨追加設定」を「セキュリティ設定（有効化済み）」に書き直す: Dependabot security updates・シークレットスキャン・push protection の状態の表（独自パターンと有効性チェックは無効であることも）と確認コマンド（`gh api repos/High-Q/high-q-volleyball --jq .security_and_analysis`）。シークレットのアラートが出たときの対応手順（発行元で失効・再発行 → Render / Supabase / GitHub Secrets の保管先を更新 → アラートを「revoked」で閉じる・公開リポジトリなので履歴から消すだけでは足りない）と、push がブロックされたときの対応（本物ならコミットから取り除いてから push し直す・誤検知なら理由を選んで通す）。既存の Dependabot 設定ファイルの例とアラートの扱い（#417）はそのまま残す
-- [ ] 3.5 1 コミットにする
+- [x] 3.1 `docs/03-アーキテクチャ/03-インフラ・CICD構成.md` の「ワークフロー構成」の図と説明を、`install` の後に 7 ジョブ（typecheck / lint / test / build / e2e / static-checks / migration-safety）が並列で動く形に直し、CodeQL は ci.yml ではなく GitHub の default setup（Actions と JavaScript / TypeScript・PR / push / 週 1 回）で動くことを添える
+- [x] 3.2 「必須 CI チェック（PR 必須条件）」と「GitHub ブランチ保護設定」の必須チェックを 9 件（`install` / `typecheck` / `lint` / `test` / `build` / `e2e` / `static-checks` / `migration-safety` / `CodeQL`）に直す。必須にしないもの（`dry-run`）と理由（migration を触る PR でしか起動しないため必須にするとマージできなくなる・`migration-safety` は毎回起動して変更がなければ検査を飛ばすので必須にできる）を書く。設定の確認日（2027-01-01）と確認コマンド（`gh api repos/High-Q/high-q-volleyball/branches/master/protection`）を添える（D5）
+- [x] 3.3 CodeQL の節を新しく設ける: high 以上の新しいアラートで `CodeQL` チェックが赤になる / 本物なら同じ PR で直す / 誤検知なら PR 画面のアラートから理由をつけて dismiss する / `/security-review` との役割分担（CodeQL はパターン、`/security-review` は意味）
+- [x] 3.4 「推奨追加設定」を「セキュリティ設定（有効化済み）」に書き直す: Dependabot security updates・シークレットスキャン・push protection の状態の表（独自パターンと有効性チェックは無効であることも）と確認コマンド（`gh api repos/High-Q/high-q-volleyball --jq .security_and_analysis`）。シークレットのアラートが出たときの対応手順（発行元で失効・再発行 → Render / Supabase / GitHub Secrets の保管先を更新 → アラートを「revoked」で閉じる・公開リポジトリなので履歴から消すだけでは足りない）と、push がブロックされたときの対応（本物ならコミットから取り除いてから push し直す・誤検知なら理由を選んで通す）。既存の Dependabot 設定ファイルの例とアラートの扱い（#417）はそのまま残す
+- [x] 3.5 1 コミットにする
 
 ## 4. 最終確認
 
