@@ -1,20 +1,25 @@
 name: court crawler (江東区スポーツネット空き枠)
 
+# 起動は dev の Supabase の pg_cron（JST 6:00〜23:40 の 20 分ごと・supabase/ops/koto-dispatch/）
+# からの workflow_dispatch（scheduled=true）。GitHub の定期実行（schedule）は混雑で大きく間引かれ、
+# 1 日 3〜4 回しか動かなかったため使わない（#422）。サイトは夜間 JST 00:00〜06:00 停止のため
+# その時間帯は起動しない。停止時間帯に始まった手動実行はジョブの中でサイトに触らず終える（#421）。
+# public repo のため GitHub-hosted 分は無料・無制限。
 on:
-  schedule:
-    # 20 分間隔（design 決定 3 / #286）。ただしサイトは夜間 JST 00:00〜06:00 停止のため
-    # その時間帯は走らせない（走っても 403 になり失敗ログのノイズになるだけ）。
-    # 稼働は JST 06:00〜24:00 = UTC 21:00〜23:59 + UTC 00:00〜14:59。cron は UTC。
-    # 定期実行は数時間遅れて始まることがあり、停止時間帯に始まった場合はジョブの中で
-    # サイトに触らず終える（#421）。
-    # public repo のため GitHub-hosted 分は無料・無制限。
-    - cron: "*/20 0-14,21-23 * * *"
   workflow_dispatch:
     inputs:
       reason:
         description: "手動実行の理由 (例: 動作確認)"
         required: false
         default: "manual dispatch"
+      scheduled:
+        description: "pg_cron の定時実行からの起動（手動では false のまま）"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
       monitor_all:
         description: "全室場を監視して LINE 配信を確認する一時テスト（通常は false）"
         required: false
@@ -62,6 +67,8 @@ jobs:
       KOTO_MONITOR_ALL: ${{ github.event.inputs.monitor_all == 'true' && '1' || '' }}
       # 一時検証用: test_line=true なら crawl せず LINE を 1 通だけ送る。
       KOTO_TEST_LINE: ${{ github.event.inputs.test_line == 'true' && '1' || '' }}
+      # 定時実行からの起動だけを Sentry の Cron Monitor（途絶えの見張り）に報告する（#422）。
+      KOTO_CRAWL_SCHEDULED: ${{ github.event.inputs.scheduled == 'true' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -109,7 +116,7 @@ jobs:
             echo "### 江東区スポーツネット crawl result"
             echo ""
             echo "- Status: ${{ job.status }}"
-            echo "- Trigger: ${{ github.event_name }}"
+            echo "- Trigger: ${{ github.event.inputs.scheduled == 'true' && 'pg_cron 定時実行' || github.event_name }}"
             echo "- Commit SHA: \`${{ github.sha }}\`"
             echo ""
             echo "空き検知 funnel（段階別件数）は crawl step が本サマリに追記する。"

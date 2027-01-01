@@ -459,3 +459,51 @@ Supabase Dashboard → Edge Functions → Secrets に以下を登録する MUST:
 Phase 1 の `20260429000000_table_grants.sql` では anon / authenticated への GRANT のみ行っており、service_role には明示 GRANT が無く、Edge Function から `members` 等を直接 SELECT すると `permission denied` で失敗する事象があった。
 
 `20260511000100_grant_service_role.sql` で全 public schema テーブルに対し service_role に CRUD 権限を付与済み。新規テーブル追加時は `alter default privileges in schema public grant ... to service_role` が効くため通常は再度の GRANT 不要だが、`signup_pending` のように個別 REVOKE する特殊テーブルでは service_role には GRANT を残すこと。
+
+## 江東区スポーツネットのジョブの起動（pg_cron・#422 で導入）
+
+空き枠チェック（`court-crawler-koto.yml`）と抽選の候補通知（`court-lottery-koto.yml`）は、GitHub Actions の定期実行（schedule）を使わず、**dev の Supabase の pg_cron が workflow_dispatch で起動する**。GitHub の定期実行は混雑で大きく間引かれ（空き枠チェックは予定 週 378 回に対し 週 13〜36 回）、候補通知も数時間遅れて停止時間帯にずれ込んだため。API で頼む起動は間引かれない。抽選の申込（`court-lottery-apply-koto.yml`）は LINE 返信窓口（Edge Function）が起動する（#399）。
+
+| 定時実行（`cron.job` の名前） | cron（UTC） | 時刻（JST） | 起動するワークフローと入力 |
+|---|---|---|---|
+| `koto-court-crawl` | `*/20 21-23,0-14 * * *` | 6:00〜23:40 の 20 分ごと | `court-crawler-koto.yml`（`scheduled=true`） |
+| `koto-lottery-notify` | `5 11 27-31 * *` | 27〜31 日の 20:05 | `court-lottery-koto.yml`（`scheduled=true`・`mode=notify`。前日・末日でなければスクリプトが何もせず終わる） |
+| `koto-lottery-remind` | `35 13 28-31 * *` | 28〜31 日の 22:35 | `court-lottery-koto.yml`（`scheduled=true`・`mode=remind`） |
+
+手動実行（Actions の画面・`gh workflow run`）は `scheduled=false` のまま使う。候補通知の手動実行は日付に関係なく動く。
+
+### 置き場所と流し方（dev だけ・migration にしない）
+
+SQL は `supabase/ops/koto-dispatch/` にあり、**dev の Supabase にだけ流す**（prd には流さない）。migration にすると商用稼働中の prd に使わない拡張と空回りする定時実行が入るため。どのファイルも何度流しても同じ状態になる。流す前に `supabase/.temp/project-ref` が dev（`ydkejnlivlzypizrmhwh`）であることを確かめる。
+
+```bash
+# 1. 拡張（pg_cron / pg_net）と起動を頼む関数 koto_ops.dispatch_workflow を入れる
+pnpm exec supabase db query --linked --file supabase/ops/koto-dispatch/01_setup.sql
+# 2. 定時実行を登録する（ワークフローの scheduled 入力が master にあること。無いと GitHub が 422 で断る）
+pnpm exec supabase db query --linked --file supabase/ops/koto-dispatch/02_schedule.sql
+# 確認: 登録内容・直近 24 時間の実行記録・GitHub の返事（204 が成功）
+pnpm exec supabase db query --linked --file supabase/ops/koto-dispatch/verify.sql
+# 戻す: 定時実行を外し、ワークフローの変更を revert する PR で GitHub の定期実行に戻す
+pnpm exec supabase db query --linked --file supabase/ops/koto-dispatch/03_unschedule.sql
+```
+
+**dev の Supabase を作り直したら、Vault への登録 → `01_setup` → `02_schedule` の順に流し直す。**
+
+関数 `koto_ops.dispatch_workflow` は Data API に出ないスキーマにあり、実行できるのは postgres だけ（anon / authenticated / service_role からは取り上げている）。起動できるのは上の 2 つのワークフローだけ。
+
+### 起動用トークン（Vault）
+
+| Vault の名前 | 値 | 期限 |
+|---|---|---|
+| `koto_github_dispatch_token` | fine-grained personal access token（対象: このリポジトリのみ・権限: Actions の Read and write のみ）。LINE 返信窓口の `KOTO_GITHUB_DISPATCH_TOKEN` とは別のトークン 無期限（2026-12-31 作成・トークン名 `koto-pg-cron-dispatch`） |
+
+- 登録・更新は翔太郎くんが dev の Supabase Dashboard の Vault 画面（Integrations → Vault）から行う。SQL Editor で `vault.create_secret` を打つと履歴に値が残るので使わない
+- トークンは関数が呼ばれるたびに Vault から読む。定時実行の記録（`cron.job`・`cron.job_run_details`）にはトークンは入らない
+- 無期限なので期限切れでは止まらない。代わりに、漏れた疑いがあれば GitHub でトークンを取り消し、作り直して Vault の値を差し替える（権限はこのリポジトリの Actions の起動だけで、起動されるのは master のコードと決まった入力だけ）
+- 取り消し・差し替えの途中は起動が止まり、下の見張りが知らせる
+
+### 途絶えの見張り（Sentry Cron Monitor）
+
+空き枠チェックは定時実行から起動されたとき、Sentry の Cron Monitor `court-crawler-koto` に始まりと終わりを報告する（`packages/court-crawler/src/notify/cron-monitor.ts`。見張りの設定はコードから作る・更新する）。予定の時刻（JST 6:00〜23:40 の 20 分ごと・10 分の猶予）に 3 回続けて報告が来なければ Sentry が Issue にして知らせる。トークンの期限切れ・Vault・pg_cron・pg_net・GitHub のどこで止まっても同じ形で気づける。候補通知は同じ経路で起動するため、専用の見張りは付けていない。
+
+知らせが来たら、まず `verify.sql` で定時実行の記録（`status` が `failed` なら関数の例外・Vault の問題）と GitHub の返事（401 / 403 ならトークン、422 ならワークフローの入力）を見る。GitHub の返事は pg_net に 6 時間しか残らない。

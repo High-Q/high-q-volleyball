@@ -1,6 +1,6 @@
 /**
  * 江東区スポーツネット crawl のエントリポイント（composition root）。
- * GitHub Actions（schedule）から `tsx src/run/koto.ts` で実行する。
+ * pg_cron の定時実行が起動する GitHub Actions から `tsx src/run/koto.ts` で実行する（#422）。
  * 秘密は環境変数（GitHub Secrets）から読み、コード・ログに出さない。
  */
 import { appendFileSync } from "node:fs";
@@ -23,6 +23,7 @@ import {
   createSentryReporter,
   flushSentry,
 } from "../notify/sentry-reporter.js";
+import { startCrawlCheckIn } from "../notify/cron-monitor.js";
 import { effectiveRequestIntervalMs } from "../core/politeness.js";
 
 /**
@@ -101,7 +102,16 @@ async function main(): Promise<void> {
   // （LINE 実配信の確認用。通常運用では未設定＝大体育室 半面のみ）。
   const monitorAll = !!process.env.KOTO_MONITOR_ALL;
 
-  const { browser, page } = await launchContextPage();
+  // 定時実行からの起動だけを途絶えの見張りに報告する（手動の実行は数えない・#422）。
+  const checkIn = startCrawlCheckIn({
+    enabled: !!process.env.KOTO_SENTRY_DSN && !!process.env.KOTO_CRAWL_SCHEDULED,
+  });
+
+  let crawled = false;
+  const { browser, page } = await launchContextPage().catch((e: unknown) => {
+    checkIn.finish("error");
+    throw e;
+  });
   try {
     const summary = await runCrawl({
       facility: KOTO_FACILITY,
@@ -130,7 +140,9 @@ async function main(): Promise<void> {
     });
     console.log("[court-crawler] summary", summary);
     writeJobSummary(summary);
+    crawled = summary.ok;
   } finally {
+    checkIn.finish(crawled ? "ok" : "error");
     await browser.close();
     await flushSentry();
   }
