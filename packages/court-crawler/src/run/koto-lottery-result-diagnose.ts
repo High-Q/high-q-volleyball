@@ -25,6 +25,12 @@ import { clickLotteryMenu, login } from "../adapters/koto-sports/index.js";
 const FORBIDDEN_LINK = /辞退|取消|取り消|削除する|確定|ログアウト|^抽選申込$|^予約申込$/;
 /** 押してよいリンクは、抽選の結果・当選に関わるメニューだけ。 */
 const RESULT_LINK = /抽選|当選|結果/;
+/**
+ * 名前に「抽選・当選・結果」を含まないが、押してよいメニュー（完全一致）。1/2 の試しで、抽選のあとは
+ * 抽選の申込一覧が 0 件になり、結果のメニューもないと分かった。予約の一覧（URL が gml_s_z_result_list）に
+ * 当選が出る可能性があるため、一覧を開くだけなら許す（行の取消ボタンは押さない）。
+ */
+const EXTRA_MENU_LINKS = new Set(["予約申込内容の確認と削除"]);
 /** 受け入れない確認ダイアログの文言。 */
 const NEVER_ACCEPT_DIALOG = /確定|取消|取り消|辞退|申請|ログアウト/;
 /** 申込一覧の入口（#399 で確認済み。削除の画面ではなく一覧へ移るだけ）。 */
@@ -32,7 +38,7 @@ const APPLIED_LIST_LINK = "抽選申込内容の確認と削除";
 
 function assertMenuLink(name: string): void {
   if (FORBIDDEN_LINK.test(name)) throw new Error(`押さないリンク: ${name}`);
-  if (!RESULT_LINK.test(name)) throw new Error(`抽選の結果に関わるリンクではない: ${name}`);
+  if (!RESULT_LINK.test(name) && !EXTRA_MENU_LINKS.has(name)) throw new Error(`抽選の結果に関わるリンクではない: ${name}`);
 }
 
 /** 値を出さない input の name（セッション・利用者・認証）。 */
@@ -126,7 +132,10 @@ const COLLECT_SCRIPT = `(() => {
       rows: tb.rows.length,
       cells: [...tb.rows].slice(0, 30).map((r) => [...r.cells].slice(0, 12).map(cellDesc)),
     }));
-  return { title: document.title, url: location.origin + location.pathname, headings, buttons, links, tables };
+  // お知らせ・案内の本文（抽選の結果や当選確認の案内が出ていないかを見る）。メニューは除く。
+  const main = document.querySelector("#contents, #main, .contents, .main, main") || document.body;
+  const text = short(main ? main.innerText : "", 3000);
+  return { title: document.title, url: location.origin + location.pathname, headings, buttons, links, tables, text };
 })()`;
 
 /** HTML から秘密系 input の value を伏せる。 */
