@@ -25,6 +25,6 @@
 
 ## 4. PR・後始末
 
-- [ ] 4.1 PR を作成し、`gh pr checks --watch` で CI の必須チェック（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認）」と「マージ後（アラート #247 / #261 の fixed 化）」の 2 段で書く
+- [x] 4.1 PR を作成し、`gh pr checks --watch` で CI の必須チェック（e2e を含む）の緑を確認する。Test Plan は「マージ前（CI 緑・ローカル確認）」と「マージ後（アラート #247 / #261 の fixed 化）」の 2 段で書く
 - [ ] 4.2 マージ後、dismiss 済みのアラート #247 / #261 を open に戻し、Dependabot の再スキャンで fixed に閉じることを確認する。fixed にならなければ dismiss し直さず、master で `pnpm why -r minimatch` を取り直して報告する
 - [ ] 4.3 open のアラートが 0 件であることを確認する。想定外のアラートが残っていたら dismiss せずに報告する
