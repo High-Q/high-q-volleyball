@@ -285,17 +285,17 @@ Dependabot のバージョン更新の設定ファイルは `.github/dependabot.
 - 対処の前に `pnpm audit` で、Dependabot にまだ出ていない最新の advisory とも照らし合わせる（Dependabot のアラートは数日〜数週間遅れることがある）
 - 親の更新で依存木から消えたパッケージのオーバーライドは削除する
 - 受容中リスク一覧と同じパッケージ・経路に新しいアラートが出たら、dismiss で済ませる前に、見直しのきっかけ（親が修正版の系統に対応したか）が来ていないかを確かめる。対応していれば親を更新して直し、消えた経路は一覧から外す（#431 で、js-beautify が同じメジャーの中で glob 15 系に対応していて、dismiss せずに直せた）
+- 見直しのきっかけに親のメジャー更新を挙げているものは、その新しいメジャーが脆弱なパッケージを外すと分かった時点で Issue を立てて上げる。ワークスペース全体を新しいメジャーに揃え、出た型エラーや Lint の指摘はコードで直す（チェックを緩めない）。dismiss 済みのアラートは依存が消えても自動では fixed にならないので、マージ後に open へ戻して fixed に閉じるのを確かめる（#424 で、vue-tsc 3 系への更新で minimatch 9 系を外した）
 - dismiss するときは、アラートのコメントに「残っている経路・判断理由・見直しのきっかけ」を書き、下の受容中リスク一覧にも同じ内容を載せる
 - 「開発ツールだから」「本番で動かないから」だけを理由にしない。ローカルと CI も攻撃の対象になる。このリポジトリは公開されていて、誰でも fork から PR を出せる（初回の投稿者の CI は承認制・fork PR の CI には Secrets が渡らない）
 
 #### 受容中リスク一覧
 
-2027-01-02 時点。「動くか」は実測の結果。
+2027-01-03 時点。「動くか」は実測の結果。
 
 | パッケージ | 残っている経路 | 脆弱なコードは動くか | 判断（dismiss 理由） | 見直しのきっかけ |
 |---|---|---|---|---|
 | domutils 3 系 | stylelint → postcss-html 1 系 → htmlparser2 8 系 | **動かない**。postcss-html は htmlparser2 の `Parser` / `Tokenizer` だけを使い、domutils は htmlparser2 の `parseFeed` と `DomUtils` 再エクスポートでしか使われない。全 `.vue`（147 件）に stylelint を流して、domutils の関数呼び出しが 0 回であることを実測 | `not_used` | postcss-html が htmlparser2 11 系以上（domutils 4 系）に対応したとき。postcss-html は CommonJS、htmlparser2 11 系以上は ESM 専用のため、メジャー跨ぎのオーバーライドで差し替えない |
-| minimatch 9 系 | vue-tsc 2 系 → @vue/language-core 2 系 | **動く**。`tsconfig` の `vueCompilerOptions` にある属性名のパターン（`dataAttributes` / `htmlAttributes`）と、テンプレートの属性名を照合する。パターンは自分たちの設定（既定値 `aria-*` を含む）で、第三者の入力は届かない | `tolerable_risk` | vue-tsc を 3 系へ上げたとき（3 系は minimatch を使わない）。Issue で対応する |
 | parse5 7 系（Dependabot 未発行） | jsdom 25 系（テスト環境） | **動く**。テストで組み立てた HTML を jsdom が解析する。入力は自分たちのコンポーネントとテストコードのみ | アラートが出たら `tolerable_risk` | jsdom を 27 系以上へ上げたとき（27 系以上は parse5 8 系） |
 
 ---

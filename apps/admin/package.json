@@ -45,6 +45,6 @@
     "tailwindcss": "^3.4.0",
     "typescript": "^5.4.0",
     "vitest": "^4.1.12",
-    "vue-tsc": "^2.1.10"
+    "vue-tsc": "^3.4.6"
   }
 }
