@@ -13,5 +13,5 @@
 
 ## 3. PR・出荷
 
-- [ ] 3.1 PR を作成し、`gh pr checks --watch` で CI の必須チェックの緑を確かめる
+- [x] 3.1 PR を作成し、`gh pr checks --watch` で CI の必須チェックの緑を確かめる
 - [ ] 3.2 Sync（`openspec archive` で spec に反映）のあと、`grep -rn 解決木 docs openspec/specs` が 0 件であることを確かめる
